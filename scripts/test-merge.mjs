@@ -104,6 +104,11 @@ const lamaTanpaFieldBaru = gabungState(
       insheetPack: "2",
       insheetIsiPerPack: "50",
       insheetQty: "100",
+      packingItems: [
+        { label: "Packing 1", jumlahPack: "2", isiPerPack: "500", totalPcs: "1000", keterangan: "inshet 40 pcs" },
+      ],
+      qtyPacking: "1000",
+      totalPcs: "1000",
       updatedAt: "2026-12-23T05:00:00.000Z",
     }],
   },
@@ -125,6 +130,8 @@ const sesiGabung = lamaTanpaFieldBaru.sesi.find((s) => s.id === "Packing-baru");
 assert(sesiGabung.qtyPo === "1000", "qtyPo harus tetap ada kalau klien lama tidak mengirimnya");
 assert(sesiGabung.qtyMasukGudang === "980", "qtyMasukGudang harus tetap ada kalau klien lama tidak mengirimnya");
 assert(sesiGabung.insheetPack === "2" && sesiGabung.insheetIsiPerPack === "50" && sesiGabung.insheetQty === "100", "field insheet harus tetap ada kalau klien lama tidak mengirimnya");
+assert(Array.isArray(sesiGabung.packingItems) && sesiGabung.packingItems[0].keterangan === "inshet 40 pcs", "packingItems harus tetap ada kalau klien lama tidak mengirimnya");
+assert(sesiGabung.qtyPacking === "1000" && sesiGabung.totalPcs === "1000", "total pcs packing harus tetap ada kalau klien lama tidak mengirimnya");
 
 const sidik1 = sidikState(live);
 const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });

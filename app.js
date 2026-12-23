@@ -43,8 +43,15 @@
     pkBagus: "",
     qcReject: "",
     pkReject: "",
-    pkPack: "",
-    pkIsi: "",
+    pk1Pack: "",
+    pk1Isi: "",
+    pk1Ket: "",
+    pk2Pack: "",
+    pk2Isi: "",
+    pk2Ket: "",
+    pk3Pack: "",
+    pk3Isi: "",
+    pk3Ket: "",
     pkInsheetPack: "",
     pkInsheetIsi: "",
     qcAlasanLewat: "",
@@ -274,12 +281,128 @@
     return `Insheet: ${formatAngka(pack)} pack × ${formatAngka(isi)} = ${formatAngka(qty)}`;
   }
 
+  function barisPackingUi() {
+    return [1, 2, 3].map((nomor) => ({
+      nomor,
+      label: `Packing ${nomor}`,
+      pack: ui[`pk${nomor}Pack`],
+      isi: ui[`pk${nomor}Isi`],
+      ket: ui[`pk${nomor}Ket`],
+    }));
+  }
+
+  function itemPackingValid(pack, isi) {
+    return angka(pack) > 0 && angka(isi) > 0;
+  }
+
+  function daftarItemPackingUi() {
+    return barisPackingUi()
+      .filter((baris) => itemPackingValid(baris.pack, baris.isi))
+      .map((baris) => {
+        const jumlahPack = angka(baris.pack);
+        const isiPerPack = angka(baris.isi);
+        return {
+          label: baris.label,
+          jumlahPack,
+          isiPerPack,
+          totalPcs: jumlahPack * isiPerPack,
+          keterangan: String(baris.ket || "").trim(),
+        };
+      });
+  }
+
+  function daftarItemPackingSesi(s) {
+    if (Array.isArray(s && s.packingItems) && s.packingItems.length > 0) {
+      return s.packingItems.map((item, indeks) => {
+        const jumlahPack = angka(item.jumlahPack);
+        const isiPerPack = angka(item.isiPerPack);
+        const totalPcs = adaIsi(item.totalPcs) ? angka(item.totalPcs) : jumlahPack * isiPerPack;
+        return {
+          label: item.label || `Packing ${indeks + 1}`,
+          jumlahPack,
+          isiPerPack,
+          totalPcs,
+          keterangan: String(item.keterangan || "").trim(),
+        };
+      });
+    }
+    const jumlahPack = angka(s && s.jumlahPack);
+    const isiPerPack = angka(s && s.isiPerPack);
+    const totalPcs = adaIsi(s && s.qtyPacking)
+      ? angka(s.qtyPacking)
+      : adaIsi(s && s.totalPcs)
+        ? angka(s.totalPcs)
+        : adaIsi(s && s.qty) && !(jumlahPack > 0 && isiPerPack > 0)
+          ? angka(s.qty)
+          : jumlahPack * isiPerPack;
+    return [{
+      label: "Packing 1",
+      jumlahPack,
+      isiPerPack: isiPerPack || (jumlahPack > 0 ? totalPcs / jumlahPack : 0),
+      totalPcs,
+      keterangan: "",
+    }];
+  }
+
+  function totalPackItem(items) {
+    return (items || []).reduce((jumlah, item) => jumlah + angka(item.jumlahPack), 0);
+  }
+
+  function totalPcsItem(items) {
+    return (items || []).reduce((jumlah, item) => jumlah + angka(item.totalPcs), 0);
+  }
+
+  function htmlHasilPacking(items, insheetTeks) {
+    const daftar = items || [];
+    const totalPack = totalPackItem(daftar);
+    const totalPcs = totalPcsItem(daftar);
+    return `
+      <div class="hasil-packing">
+        <div class="hasil-packing-judul">Total ${formatAngka(totalPack)} Pack (${formatAngka(totalPcs)} Pcs)</div>
+        <div class="hasil-packing-kartu">
+          ${daftar.length === 0 ? `<div class="hasil-packing-kosong">Belum ada hasil packing.</div>` : daftar.map((item) => `
+            <div class="hasil-packing-baris">
+              <div class="badge-pack"><span>${esc(formatAngka(item.jumlahPack))}</span><small>Pack</small></div>
+              <div class="hasil-packing-teks">@${esc(formatAngka(item.isiPerPack))} Pcs (Total ${esc(formatAngka(item.totalPcs))} Pcs)${item.keterangan ? ` - ${esc(item.keterangan)}` : ""}</div>
+            </div>
+          `).join("")}
+        </div>
+        ${insheetTeks ? `<div class="hasil-packing-insheet">${esc(insheetTeks)}</div>` : ""}
+      </div>
+    `;
+  }
+
   function teksRingkasPacking() {
-    const pack = angka(ui.pkPack);
-    const isi = angka(ui.pkIsi);
+    const items = daftarItemPackingUi();
     const insheetPack = angka(ui.pkInsheetPack);
     const insheetIsi = angka(ui.pkInsheetIsi);
-    return `Packing utama: ${formatAngka(pack)} pack × ${formatAngka(isi)} = ${formatAngka(pack * isi)}. Insheet: ${formatAngka(insheetPack)} pack × ${formatAngka(insheetIsi)} = ${formatAngka(insheetPack * insheetIsi)}.`;
+    const insheetTeks = insheetPack > 0 || insheetIsi > 0
+      ? `Insheet: ${formatAngka(insheetPack)} pack × ${formatAngka(insheetIsi)} = ${formatAngka(insheetPack * insheetIsi)}`
+      : "";
+    return htmlHasilPacking(items, insheetTeks);
+  }
+
+  function htmlBlokPacking(nomor) {
+    const wajib = nomor === 1;
+    return `
+      <div class="blok-packing">
+        <h3>Packing ${nomor}${wajib ? "" : " <span class=\"opsional\">opsional</span>"}</h3>
+        <div class="grid-3">
+          <div>
+            <label class="field">Jumlah Pack${wajib ? "*" : ""}</label>
+            <input type="number" min="0" inputmode="decimal" data-field="pk${nomor}Pack" value="${esc(ui[`pk${nomor}Pack`])}" placeholder="jumlah pack">
+          </div>
+          <div>
+            <label class="field">Jumlah Per Pack${wajib ? "*" : ""}</label>
+            <input type="number" min="0" inputmode="decimal" data-field="pk${nomor}Isi" value="${esc(ui[`pk${nomor}Isi`])}" placeholder="jumlah per pack">
+          </div>
+          <div>
+            <label class="field">Keterangan</label>
+            <input type="text" data-field="pk${nomor}Ket" value="${esc(ui[`pk${nomor}Ket`])}" placeholder="Masukkan Keterangan">
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function targetWaktu(s) {
@@ -303,6 +426,11 @@
   }
 
   function qtyPacking(s) {
+    if (Array.isArray(s && s.packingItems) && s.packingItems.length > 0) {
+      return totalPcsItem(daftarItemPackingSesi(s));
+    }
+    if (adaIsi(s && s.qtyPacking)) return angka(s.qtyPacking);
+    if (adaIsi(s && s.totalPcs)) return angka(s.totalPcs);
     if (s.jumlahPack !== undefined && s.jumlahPack !== "" && s.isiPerPack !== undefined && s.isiPerPack !== "") {
       return angka(s.jumlahPack) * angka(s.isiPerPack);
     }
@@ -707,6 +835,9 @@
       qtyReject: "",
       jumlahPack: "",
       isiPerPack: "",
+      packingItems: [],
+      qtyPacking: "",
+      totalPcs: "",
       insheetPack: "",
       insheetIsiPerPack: "",
       insheetQty: "",
@@ -824,8 +955,15 @@
       ui.qcPesanSelesai = "";
     } else {
       ui.pkDitutup = id;
-      ui.pkPack = "";
-      ui.pkIsi = "";
+      ui.pk1Pack = "";
+      ui.pk1Isi = "";
+      ui.pk1Ket = "";
+      ui.pk2Pack = "";
+      ui.pk2Isi = "";
+      ui.pk2Ket = "";
+      ui.pk3Pack = "";
+      ui.pk3Isi = "";
+      ui.pk3Ket = "";
       ui.pkInsheetPack = "";
       ui.pkInsheetIsi = "";
       ui.pkAlasanLewat = "";
@@ -849,8 +987,7 @@
     const id = tim === "QC" ? ui.qcDitutup : ui.pkDitutup;
     const bagus = ui.qcBagus;
     const reject = ui.qcReject;
-    const pack = ui.pkPack;
-    const isi = ui.pkIsi;
+    const barisPacking = barisPackingUi();
     const insheetPackMentah = ui.pkInsheetPack.trim();
     const insheetIsiMentah = ui.pkInsheetIsi.trim();
     const insheetPackNilai = insheetPackMentah === "" ? 0 : Number(insheetPackMentah);
@@ -872,20 +1009,21 @@
         return;
       }
     } else {
-      if (pack.trim() === "" || isi.trim() === "") {
-        setPesan("Isi Packingnya berapa dan Isi per pack-nya berapa dulu.");
-        gambar();
-        return;
-      }
-      if (Number.isNaN(Number(pack)) || Number.isNaN(Number(isi)) || Number(pack) < 0 || Number(isi) < 0) {
-        setPesan("Packingnya dan isi per pack harus berupa angka.");
-        gambar();
-        return;
-      }
-      if (Number(pack) > 0 && Number(isi) <= 0) {
-        setPesan("Isi per pack harus lebih dari 0.");
-        gambar();
-        return;
+      for (const baris of barisPacking) {
+        const packMentah = String(baris.pack || "").trim();
+        const isiMentah = String(baris.isi || "").trim();
+        const wajib = baris.nomor === 1;
+        if (!wajib && packMentah === "" && isiMentah === "") continue;
+        if (packMentah === "" || isiMentah === "") {
+          setPesan(`${baris.label}: isi Jumlah Pack dan Jumlah Per Pack.`);
+          gambar();
+          return;
+        }
+        if (Number.isNaN(Number(packMentah)) || Number.isNaN(Number(isiMentah)) || Number(packMentah) <= 0 || Number(isiMentah) <= 0) {
+          setPesan(`${baris.label}: Jumlah Pack dan Jumlah Per Pack harus lebih dari 0.`);
+          gambar();
+          return;
+        }
       }
       if (Number.isNaN(insheetPackNilai) || Number.isNaN(insheetIsiNilai) || insheetPackNilai < 0 || insheetIsiNilai < 0) {
         setPesan("Berapa pack insheet dan 1 pack-nya berapa harus berupa angka 0 atau lebih.");
@@ -918,14 +1056,25 @@
       const ditutup = { ...s, holds };
       const durasi = durasiKerja(ditutup, selesaiIso);
       if (tim === "Packing") {
-        const hasil = angka(pack) * angka(isi);
+        const packingItems = daftarItemPackingUi().map((item) => ({
+          label: item.label,
+          jumlahPack: String(item.jumlahPack),
+          isiPerPack: String(item.isiPerPack),
+          totalPcs: String(item.totalPcs),
+          keterangan: item.keterangan,
+        }));
+        const totalPack = totalPackItem(packingItems);
+        const hasil = totalPcsItem(packingItems);
         return {
           ...ditutup,
           selesaiIso,
           selesai,
           durasiMenit: durasi,
-          jumlahPack: String(angka(pack)),
-          isiPerPack: String(angka(isi)),
+          packingItems,
+          jumlahPack: String(totalPack),
+          isiPerPack: packingItems.length === 1 ? packingItems[0].isiPerPack : "",
+          qtyPacking: String(hasil),
+          totalPcs: String(hasil),
           insheetPack: String(insheetPackNilai),
           insheetIsiPerPack: String(insheetIsiNilai),
           insheetQty: String(insheetPackNilai * insheetIsiNilai),
@@ -951,14 +1100,16 @@
       };
     });
     const lamaHold = target ? menitHold(target.holds, selesaiIso) : 0;
-    const hasilPack = angka(pack) * angka(isi);
+    const itemSelesai = daftarItemPackingUi();
+    const hasilPack = totalPcsItem(itemSelesai);
+    const totalPackSelesai = totalPackItem(itemSelesai);
     const hasilInsheet = insheetPackNilai * insheetIsiNilai;
     const catatanInsheet = insheetPackNilai > 0
       ? ` Insheet: ${formatAngka(insheetPackNilai)} pack × ${formatAngka(insheetIsiNilai)} = ${formatAngka(hasilInsheet)}.`
       : " Insheet: tidak ada.";
     const catatan = target
       ? tim === "Packing"
-        ? `Selesai pukul ${selesai}: ${target.nama}, NS ${target.ns}, packingnya ${formatAngka(angka(pack))} pack, isi per pack ${formatAngka(angka(isi))}, qty hasil ${formatAngka(hasilPack)}.${catatanInsheet} Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar Packing dan masuk ke Dashboard Rekap.`
+        ? `Selesai pukul ${selesai}: ${target.nama}, NS ${target.ns}, Total ${formatAngka(totalPackSelesai)} Pack (${formatAngka(hasilPack)} Pcs).${catatanInsheet} Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar Packing dan masuk ke Dashboard Rekap.`
         : `Selesai pukul ${selesai}: ${target.nama}, NS ${target.ns}, qty bagus ${formatAngka(angka(bagus))} pcs, qty reject ${formatAngka(angka(reject))} pcs. Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar ${tim} dan masuk ke Dashboard Rekap.`
       : "Sesi selesai dan sudah masuk ke Dashboard Rekap.";
     if (tim === "QC") {
@@ -971,8 +1122,15 @@
     } else {
       ui.pkPesan = catatan;
       ui.pkDitutup = "";
-      ui.pkPack = "";
-      ui.pkIsi = "";
+      ui.pk1Pack = "";
+      ui.pk1Isi = "";
+      ui.pk1Ket = "";
+      ui.pk2Pack = "";
+      ui.pk2Isi = "";
+      ui.pk2Ket = "";
+      ui.pk3Pack = "";
+      ui.pk3Isi = "";
+      ui.pk3Ket = "";
       ui.pkInsheetPack = "";
       ui.pkInsheetIsi = "";
       ui.pkAlasanLewat = "";
@@ -1229,8 +1387,6 @@
     const sesiDitutup = data.sesi.find((s) => s.id === idDitutup);
     const bagus = ui.qcBagus;
     const reject = ui.qcReject;
-    const pack = ui.pkPack;
-    const isi = ui.pkIsi;
     const insheetPack = ui.pkInsheetPack;
     const insheetIsi = ui.pkInsheetIsi;
     const alasanLewat = tim === "QC" ? ui.qcAlasanLewat : ui.pkAlasanLewat;
@@ -1252,16 +1408,9 @@
           <p class="caption">${esc(sesiDitutup.nama)}, NS ${esc(sesiDitutup.ns)}, mulai pukul ${esc(sesiDitutup.mulai)}. Isi hasil sebelum sesi ditutup.</p>
           ${pesanSelesai ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(pesanSelesai)}</div>` : ""}
           ${tim === "Packing" ? `
-          <div class="grid-2">
-            <div>
-              <label class="field">Packingnya berapa</label>
-              <input type="number" min="0" inputmode="decimal" data-field="pkPack" value="${esc(pack)}" placeholder="Jumlah pack">
-            </div>
-            <div>
-              <label class="field">Isi per pack-nya berapa</label>
-              <input type="number" min="0" inputmode="decimal" data-field="pkIsi" value="${esc(isi)}" placeholder="Isi tiap pack">
-            </div>
-          </div>
+          ${htmlBlokPacking(1)}
+          ${htmlBlokPacking(2)}
+          ${htmlBlokPacking(3)}
           <div class="blok-insheet">
             <h3>Insheet</h3>
             <p class="caption">Isi kalau ada insheet. Kalau tidak ada, biarkan kosong atau isi 0.</p>
@@ -1276,8 +1425,8 @@
               </div>
             </div>
           </div>
-          <p class="ringkas-hasil" id="ringkas-packing">${esc(teksRingkasPacking())}</p>
-          <p>Qty PO ${formatAngka(qtyPoSesi(sesiDitutup))}. Qty masuk gudang ${formatAngka(qtyMasukSesi(sesiDitutup))}. Qty hasil packing dihitung dari Packingnya × isi per pack, terpisah dari insheet. Target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit, dihitung dari qty masuk gudang: qty 1.000 = 20 menit dan berlaku kelipatan${jumlahOrangSesi(sesiDitutup) > 1 ? `, dibagi ${jumlahOrangSesi(sesiDitutup)} orang` : ""}. Kanban ${esc(sesiDitutup.kanban)} hanya dicatat dan tidak mengubah target waktu Packing.</p>
+          <div id="ringkas-packing">${teksRingkasPacking()}</div>
+          <p>Qty PO ${formatAngka(qtyPoSesi(sesiDitutup))}. Qty masuk gudang ${formatAngka(qtyMasukSesi(sesiDitutup))}. Qty hasil packing dijumlahkan dari Packing 1, Packing 2, dan Packing 3, terpisah dari insheet. Target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit, dihitung dari qty masuk gudang: qty 1.000 = 20 menit dan berlaku kelipatan${jumlahOrangSesi(sesiDitutup) > 1 ? `, dibagi ${jumlahOrangSesi(sesiDitutup)} orang` : ""}. Kanban ${esc(sesiDitutup.kanban)} hanya dicatat dan tidak mengubah target waktu Packing.</p>
           ` : `
           <div class="grid-2">
             <div>
@@ -1307,7 +1456,7 @@
     return `
       <section class="bagian">
         <h2>Input Sesi ${tim}</h2>
-        <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari Qty masuk gudang: qty 1.000 = 20 menit, dan berlaku kelipatan. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi Packingnya berapa, Isi per pack-nya berapa, dan Insheet jika ada. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari Qty masuk gudang. Contoh: Hijau dengan qty masuk gudang 500 lembar = 15 menit, Hijau dengan qty masuk gudang 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
+        <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari Qty masuk gudang: qty 1.000 = 20 menit, dan berlaku kelipatan. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi Packing 1, lalu Packing 2 atau Packing 3 jika ada, dan Insheet jika ada. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari Qty masuk gudang. Contoh: Hijau dengan qty masuk gudang 500 lembar = 15 menit, Hijau dengan qty masuk gudang 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
         ${pesan ? `<div class="callout info"><strong>Catatan</strong>${esc(pesan)}</div>` : ""}
         ${daftarHadir.length === 0 ? `<p>Semua petugas ${tim} tercatat absen hari ini.</p>` : `
           <div class="grid-2">
@@ -1340,7 +1489,7 @@
             <div class="kartu">
               <div class="props">
                 <div><span>Mulai dihitung</span><span>Saat klik Mulai, sebelum geser barang</span></div>
-                <div><span>Selesai dihitung</span><span>${tim === "Packing" ? "Saat klik Selesai, setelah isi Packingnya berapa, Isi per pack-nya berapa, dan Insheet jika ada" : "Saat klik Selesai, setelah isi qty bagus dan qty reject"}</span></div>
+                <div><span>Selesai dihitung</span><span>${tim === "Packing" ? "Saat klik Selesai, setelah isi Packing 1 dan Insheet jika ada" : "Saat klik Selesai, setelah isi qty bagus dan qty reject"}</span></div>
                 <div><span>Hold</span><span>Alasan wajib diisi, dan perhitungan waktu berhenti selama hold</span></div>
                 <div><span>Durasi kerja</span><span>Dari Mulai sampai Selesai, dikurangi lama hold</span></div>
                 <div><span>Kerja bersama</span><span>Satu input untuk tim, hasil qty dibagi rata ke tiap anggota, dan target waktu juga dibagi jumlah orang</span></div>
@@ -1434,8 +1583,8 @@
     const selesai = r.sesi.filter((s) => s.tim === "Packing" && s.status === "selesai");
     if (selesai.length === 0) return "Belum selesai";
     const insheet = selesai.reduce((jumlah, s) => jumlah + qtyInsheet(s), 0);
-    const utama = `${formatAngka(r.pkPack)} pack · ${formatAngka(r.pkQty)}`;
-    return insheet > 0 ? `${utama}<div class="catatan-kecil">Insheet ${formatAngka(insheet)}</div>` : utama;
+    const utama = `Total ${formatAngka(r.pkPack)} Pack (${formatAngka(r.pkQty)} Pcs)`;
+    return insheet > 0 ? `${esc(utama)}<div class="catatan-kecil">Insheet ${formatAngka(insheet)}</div>` : esc(utama);
   }
 
   function htmlDetailNs(sesi) {
@@ -1448,7 +1597,10 @@
             ? "Belum selesai"
             : s.tim === "QC"
               ? `${formatAngka(angka(s.qtyBagus))} bagus · ${formatAngka(angka(s.qtyReject))} reject`
-              : `${formatAngka(angka(s.jumlahPack))} pack × ${formatAngka(angka(s.isiPerPack))} = ${formatAngka(qtySesi(s))}`;
+              : "";
+          const hasilPacking = s.tim === "Packing" && s.status === "selesai"
+            ? htmlHasilPacking(daftarItemPackingSesi(s), teksInsheet(s))
+            : "";
           return `
             <article class="detail-sesi">
               <div class="detail-atas">
@@ -1460,13 +1612,13 @@
                 <div><span>Qty PO / Masuk</span><b>${esc(teksQtyPo(s))} / ${esc(teksQtyMasuk(s))}</b></div>
                 <div><span>Waktu</span><b>${esc(s.mulai || "-")}–${esc(s.selesai || "...")}</b></div>
                 <div><span>Durasi / Target</span><b>${s.durasiMenit === null || s.durasiMenit === undefined ? "-" : `${formatAngka(s.durasiMenit)} mnt`} / ${formatAngka(targetWaktu(s))} mnt</b></div>
-                <div><span>Hasil</span><b>${esc(hasil)}</b></div>
+                ${s.tim === "QC" ? `<div><span>Hasil</span><b>${esc(hasil)}</b></div>` : s.status !== "selesai" ? `<div><span>Hasil</span><b>Belum selesai</b></div>` : ""}
                 <div><span>Kanban</span><b>${esc(s.kanban || "-")}</b></div>
                 <div><span>Hold</span><b>${formatAngka(holdSelesai(s))} mnt${alasanHold(s) !== "-" ? ` · ${esc(alasanHold(s))}` : ""}</b></div>
-                ${s.tim === "Packing" ? `<div><span>Insheet</span><b>${esc(s.status === "selesai" ? teksInsheet(s).replace(/^Insheet: /, "") : "Belum selesai")}</b></div>` : ""}
                 ${kurang > 0 ? `<div><span>Kurang qty</span><b>${formatAngka(kurang)}</b></div>` : ""}
                 ${lewat ? `<div><span>Alasan lewat target</span><b>${esc(s.alasanLewat || "-")}</b></div>` : ""}
               </div>
+              ${hasilPacking}
             </article>
           `;
         }).join("")}
@@ -1527,7 +1679,7 @@
           <tbody>
             ${orangRekap.length === 0 ? `<tr><td colspan="5">Belum ada petugas.</td></tr>` : orangRekap.map((r) => {
               const hasil = r.tim === "Packing"
-                ? `${formatAngka(r.pack)} pack · ${formatAngka(r.qty)}`
+                ? `Total ${formatAngka(r.pack)} Pack (${formatAngka(r.qty)} Pcs)`
                 : `${formatAngka(r.qty)} pcs`;
               const catatan = [];
               if (r.berjalan > 0) catatan.push(`${r.berjalan} belum selesai`);
@@ -1622,7 +1774,7 @@
           ${modeMandiri() ? "" : `<button type="button" class="btn-segar" data-aksi="segarkan">Segarkan</button>`}
         </div>
       </div>
-      <p class="lead">Setiap pagi admin mencatat siapa yang absen. Sesi QC dan Packing dihitung dari klik Mulai sampai klik Selesai. Tombol Hold mewajibkan alasan, dan waktu selama hold tidak dihitung. Saat selesai, QC mengisi qty bagus dan qty reject, sedangkan Packing mengisi Packingnya berapa dan Isi per pack-nya berapa. Kalau sesi QC atau Packing lewat dari target waktu, alasan wajib diisi. Nama petugas awal masih contoh, dan Admin IN bisa menambah nama di master data.</p>
+      <p class="lead">Setiap pagi admin mencatat siapa yang absen. Sesi QC dan Packing dihitung dari klik Mulai sampai klik Selesai. Tombol Hold mewajibkan alasan, dan waktu selama hold tidak dihitung. Saat selesai, QC mengisi qty bagus dan qty reject, sedangkan Packing mengisi Jumlah Pack dan Jumlah Per Pack. Kalau sesi QC atau Packing lewat dari target waktu, alasan wajib diisi. Nama petugas awal masih contoh, dan Admin IN bisa menambah nama di master data.</p>
       <div class="callout info">
         <strong>Uji coba</strong>
         ${esc(teksSimpan())} Dashboard tetap menyimpan input yang sudah selesai, termasuk alasan hold.
@@ -1781,9 +1933,9 @@
   function onKetik(ev) {
     const field = ev.target.getAttribute("data-field");
     if (field) ui[field] = ev.target.value;
-    if (field === "pkPack" || field === "pkIsi" || field === "pkInsheetPack" || field === "pkInsheetIsi") {
+    if (/^pk[123](Pack|Isi|Ket)$/.test(field || "") || field === "pkInsheetPack" || field === "pkInsheetIsi") {
       const ringkas = document.getElementById("ringkas-packing");
-      if (ringkas) ringkas.textContent = teksRingkasPacking();
+      if (ringkas) ringkas.innerHTML = teksRingkasPacking();
     }
   }
 

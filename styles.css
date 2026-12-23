@@ -165,6 +165,11 @@ h3 {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
 .grid-4 {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -256,6 +261,64 @@ table {
 }
 table.ringkas { min-width: 0; }
 table.ns-rekap { min-width: 1180px; }
+
+.blok-packing {
+  margin-top: 14px;
+  padding: 12px 12px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.blok-packing h3 { margin: 0; font-size: 16px; }
+.blok-packing .opsional { color: var(--muted); font-weight: 500; font-size: 13px; }
+.blok-packing .field { margin-top: 8px; }
+
+.hasil-packing { margin: 14px 0 8px; }
+.hasil-packing-judul {
+  color: #c2410c;
+  font-weight: 750;
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.hasil-packing-kartu {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 10px;
+}
+.hasil-packing-baris {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.badge-pack {
+  width: 52px;
+  min-height: 52px;
+  border-radius: 10px;
+  background: #3B82F6;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  flex: 0 0 auto;
+}
+.badge-pack span { font-size: 18px; font-weight: 750; }
+.badge-pack small { font-size: 12px; font-weight: 650; }
+.hasil-packing-teks {
+  color: #c2410c;
+  font-weight: 650;
+  font-size: 15px;
+}
+.hasil-packing-insheet {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.hasil-packing-kosong { color: var(--muted); font-size: 14px; }
 
 .blok-insheet {
   margin-top: 14px;
@@ -484,7 +547,7 @@ table.rekap-ringkas td { font-size: 15px; }
 }
 
 @media (max-width: 900px) {
-  .grid-2, .grid-4 { grid-template-columns: 1fr 1fr; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }
   .detail-grid { grid-template-columns: 1fr 1fr; }
   .props div { grid-template-columns: 1fr; gap: 2px; }
   h1 { font-size: 26px; }
@@ -493,7 +556,7 @@ table.rekap-ringkas td { font-size: 15px; }
 }
 
 @media (max-width: 560px) {
-  .grid-2, .grid-4 { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
   .rekap-angka .nilai { font-size: 28px; }
 }
