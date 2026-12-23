@@ -88,6 +88,44 @@ const setelahResetStale = gabungState(reset, live);
 assert(setelahResetStale.orang.length === 1, "klien lama tidak boleh menghidupkan staf sebelum reset");
 assert(setelahResetStale.sesi.length === 0, "klien lama tidak boleh menghidupkan sesi sebelum reset");
 
+const lamaTanpaFieldBaru = gabungState(
+  {
+    version: 1,
+    orang: [{ id: "orang-a", nama: "Ilham", tim: "QC", absen: false }],
+    sesi: [{
+      id: "Packing-baru",
+      tim: "Packing",
+      status: "selesai",
+      holds: [],
+      nama: "Romi",
+      qtyAwal: "1000",
+      qtyPo: "1000",
+      qtyMasukGudang: "980",
+      insheetPack: "2",
+      insheetIsiPerPack: "50",
+      insheetQty: "100",
+      updatedAt: "2026-12-23T05:00:00.000Z",
+    }],
+  },
+  {
+    version: 1,
+    orang: [{ id: "orang-a", nama: "Ilham", tim: "QC", absen: false }],
+    sesi: [{
+      id: "Packing-baru",
+      tim: "Packing",
+      status: "selesai",
+      holds: [],
+      nama: "Romi",
+      qtyAwal: "1000",
+      updatedAt: "2026-12-23T06:00:00.000Z",
+    }],
+  }
+);
+const sesiGabung = lamaTanpaFieldBaru.sesi.find((s) => s.id === "Packing-baru");
+assert(sesiGabung.qtyPo === "1000", "qtyPo harus tetap ada kalau klien lama tidak mengirimnya");
+assert(sesiGabung.qtyMasukGudang === "980", "qtyMasukGudang harus tetap ada kalau klien lama tidak mengirimnya");
+assert(sesiGabung.insheetPack === "2" && sesiGabung.insheetIsiPerPack === "50" && sesiGabung.insheetQty === "100", "field insheet harus tetap ada kalau klien lama tidak mengirimnya");
+
 const sidik1 = sidikState(live);
 const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });
 assert(sidik1 === sidik2, "sidik tidak boleh bergantung pada revision atau jam server");

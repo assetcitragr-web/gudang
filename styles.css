@@ -255,7 +255,25 @@ table {
   background: #fff;
 }
 table.ringkas { min-width: 0; }
-table.ns-rekap { min-width: 860px; }
+table.ns-rekap { min-width: 1180px; }
+
+.blok-insheet {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fafafa;
+}
+
+.blok-insheet h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.ringkas-hasil {
+  margin: 12px 0 8px;
+  font-weight: 650;
+}
 th, td {
   border-bottom: 1px solid var(--line);
   padding: 10px 8px;
