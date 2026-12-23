@@ -271,16 +271,51 @@ table {
 table.ringkas { min-width: 0; }
 table.ns-rekap { min-width: 1180px; }
 
-.blok-packing {
-  margin-top: 14px;
-  padding: 12px 12px 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
+.daftar-packing {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
 }
-.blok-packing h3 { margin: 0; font-size: 16px; }
-.blok-packing .opsional { color: var(--muted); font-weight: 500; font-size: 13px; }
-.blok-packing .field { margin-top: 8px; }
+.baris-input-packing {
+  display: grid;
+  grid-template-columns: 28px minmax(90px, 0.8fr) minmax(110px, 0.9fr) minmax(140px, 1.4fr) 36px;
+  gap: 8px;
+  align-items: center;
+}
+.kepala-packing {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.nomor-packing {
+  font-weight: 750;
+  text-align: center;
+}
+.hapus-packing {
+  appearance: none;
+  border: 0;
+  background: #f1f1ee;
+  color: var(--ink);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.baris-insheet {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.baris-insheet span { color: var(--muted); font-size: 14px; font-weight: 650; }
+.hasil-packing-kartu-gulir {
+  max-height: 280px;
+  overflow: auto;
+}
 
 .hasil-packing { margin: 14px 0 8px; }
 .hasil-packing-judul {
@@ -567,6 +602,13 @@ table.rekap-ringkas td { font-size: 15px; }
 @media (max-width: 560px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
+  .kepala-packing { display: none; }
+  .baris-input-packing {
+    grid-template-columns: 28px 1fr 1fr 36px;
+  }
+  .baris-input-packing input[data-pk-kolom="ket"] { grid-column: 2 / 4; }
+  .baris-insheet { grid-template-columns: 1fr 1fr; }
+  .baris-insheet span { grid-column: 1 / -1; }
   .rekap-angka .nilai { font-size: 28px; }
 }
 
@@ -625,15 +667,7 @@ table.rekap-ringkas td { font-size: 15px; }
     pkBagus: "",
     qcReject: "",
     pkReject: "",
-    pk1Pack: "",
-    pk1Isi: "",
-    pk1Ket: "",
-    pk2Pack: "",
-    pk2Isi: "",
-    pk2Ket: "",
-    pk3Pack: "",
-    pk3Isi: "",
-    pk3Ket: "",
+    pkBaris: [{ pack: "", isi: "", ket: "" }],
     pkInsheetPack: "",
     pkInsheetIsi: "",
     qcAlasanLewat: "",
@@ -863,13 +897,22 @@ table.rekap-ringkas td { font-size: 15px; }
     return `Insheet: ${formatAngka(pack)} pack × ${formatAngka(isi)} = ${formatAngka(qty)}`;
   }
 
+  function barisPackingKosong() {
+    return { pack: "", isi: "", ket: "" };
+  }
+
+  function resetBarisPacking() {
+    ui.pkBaris = [barisPackingKosong()];
+  }
+
   function barisPackingUi() {
-    return [1, 2, 3].map((nomor) => ({
-      nomor,
-      label: `Packing ${nomor}`,
-      pack: ui[`pk${nomor}Pack`],
-      isi: ui[`pk${nomor}Isi`],
-      ket: ui[`pk${nomor}Ket`],
+    if (!Array.isArray(ui.pkBaris) || ui.pkBaris.length === 0) resetBarisPacking();
+    return ui.pkBaris.map((baris, indeks) => ({
+      nomor: indeks + 1,
+      label: `Packing ${indeks + 1}`,
+      pack: baris.pack,
+      isi: baris.isi,
+      ket: baris.ket,
     }));
   }
 
@@ -934,14 +977,16 @@ table.rekap-ringkas td { font-size: 15px; }
     return (items || []).reduce((jumlah, item) => jumlah + angka(item.totalPcs), 0);
   }
 
-  function htmlHasilPacking(items, insheetTeks) {
+  function htmlHasilPacking(items, insheetTeks, opsi) {
     const daftar = items || [];
     const totalPack = totalPackItem(daftar);
     const totalPcs = totalPcsItem(daftar);
+    const rincian = daftar.length > 1 ? ` · ${daftar.length} rincian` : "";
+    const gulir = Boolean(opsi && opsi.gulir && daftar.length > 5);
     return `
       <div class="hasil-packing">
-        <div class="hasil-packing-judul">Total ${formatAngka(totalPack)} Pack (${formatAngka(totalPcs)} Pcs)</div>
-        <div class="hasil-packing-kartu">
+        <div class="hasil-packing-judul">Total ${formatAngka(totalPack)} Pack (${formatAngka(totalPcs)} Pcs)${rincian}</div>
+        <div class="hasil-packing-kartu${gulir ? " hasil-packing-kartu-gulir" : ""}">
           ${daftar.length === 0 ? `<div class="hasil-packing-kosong">Belum ada hasil packing.</div>` : daftar.map((item) => `
             <div class="hasil-packing-baris">
               <div class="badge-pack"><span>${esc(formatAngka(item.jumlahPack))}</span><small>Pack</small></div>
@@ -961,30 +1006,41 @@ table.rekap-ringkas td { font-size: 15px; }
     const insheetTeks = insheetPack > 0 || insheetIsi > 0
       ? `Insheet: ${formatAngka(insheetPack)} pack × ${formatAngka(insheetIsi)} = ${formatAngka(insheetPack * insheetIsi)}`
       : "";
-    return htmlHasilPacking(items, insheetTeks);
+    return htmlHasilPacking(items, insheetTeks, { gulir: true });
   }
 
-  function htmlBlokPacking(nomor) {
-    const wajib = nomor === 1;
+  function htmlDaftarBarisPacking() {
+    const baris = barisPackingUi();
     return `
-      <div class="blok-packing">
-        <h3>Packing ${nomor}${wajib ? "" : " <span class=\"opsional\">opsional</span>"}</h3>
-        <div class="grid-3">
-          <div>
-            <label class="field">Jumlah Pack${wajib ? "*" : ""}</label>
-            <input type="number" min="0" inputmode="decimal" data-field="pk${nomor}Pack" value="${esc(ui[`pk${nomor}Pack`])}" placeholder="jumlah pack">
-          </div>
-          <div>
-            <label class="field">Jumlah Per Pack${wajib ? "*" : ""}</label>
-            <input type="number" min="0" inputmode="decimal" data-field="pk${nomor}Isi" value="${esc(ui[`pk${nomor}Isi`])}" placeholder="jumlah per pack">
-          </div>
-          <div>
-            <label class="field">Keterangan</label>
-            <input type="text" data-field="pk${nomor}Ket" value="${esc(ui[`pk${nomor}Ket`])}" placeholder="Masukkan Keterangan">
-          </div>
+      <div class="daftar-packing">
+        <div class="baris-input-packing kepala-packing">
+          <span></span>
+          <span>Jumlah Pack</span>
+          <span>Jumlah Per Pack</span>
+          <span>Keterangan</span>
+          <span></span>
         </div>
+        ${baris.map((item, indeks) => `
+          <div class="baris-input-packing">
+            <span class="nomor-packing">${item.nomor}</span>
+            <input type="number" min="0" inputmode="decimal" data-field="pkBaris-${indeks}-pack" data-pk-index="${indeks}" data-pk-kolom="pack" value="${esc(item.pack)}" placeholder="jumlah pack" aria-label="Jumlah pack baris ${item.nomor}">
+            <input type="number" min="0" inputmode="decimal" data-field="pkBaris-${indeks}-isi" data-pk-index="${indeks}" data-pk-kolom="isi" value="${esc(item.isi)}" placeholder="jumlah per pack" aria-label="Jumlah per pack baris ${item.nomor}">
+            <input type="text" data-field="pkBaris-${indeks}-ket" data-pk-index="${indeks}" data-pk-kolom="ket" value="${esc(item.ket)}" placeholder="Keterangan" aria-label="Keterangan baris ${item.nomor}">
+            ${indeks === 0 ? `<span></span>` : `<button type="button" class="hapus-packing" data-aksi="hapus-packing" data-index="${indeks}" aria-label="Hapus baris ${item.nomor}">×</button>`}
+          </div>
+        `).join("")}
+        <button type="button" class="btn diam kecil" data-aksi="tambah-packing">+ Tambah Packing</button>
       </div>
     `;
+  }
+
+  function catatBarisPacking(el) {
+    const indeks = Number(el.getAttribute("data-pk-index"));
+    const kolom = el.getAttribute("data-pk-kolom");
+    if (!Number.isInteger(indeks) || indeks < 0 || !kolom) return false;
+    if (!Array.isArray(ui.pkBaris) || !ui.pkBaris[indeks]) return false;
+    ui.pkBaris[indeks][kolom] = el.value;
+    return true;
   }
 
   function targetWaktu(s) {
@@ -1537,15 +1593,7 @@ table.rekap-ringkas td { font-size: 15px; }
       ui.qcPesanSelesai = "";
     } else {
       ui.pkDitutup = id;
-      ui.pk1Pack = "";
-      ui.pk1Isi = "";
-      ui.pk1Ket = "";
-      ui.pk2Pack = "";
-      ui.pk2Isi = "";
-      ui.pk2Ket = "";
-      ui.pk3Pack = "";
-      ui.pk3Isi = "";
-      ui.pk3Ket = "";
+      resetBarisPacking();
       ui.pkInsheetPack = "";
       ui.pkInsheetIsi = "";
       ui.pkAlasanLewat = "";
@@ -1704,15 +1752,7 @@ table.rekap-ringkas td { font-size: 15px; }
     } else {
       ui.pkPesan = catatan;
       ui.pkDitutup = "";
-      ui.pk1Pack = "";
-      ui.pk1Isi = "";
-      ui.pk1Ket = "";
-      ui.pk2Pack = "";
-      ui.pk2Isi = "";
-      ui.pk2Ket = "";
-      ui.pk3Pack = "";
-      ui.pk3Isi = "";
-      ui.pk3Ket = "";
+      resetBarisPacking();
       ui.pkInsheetPack = "";
       ui.pkInsheetIsi = "";
       ui.pkAlasanLewat = "";
@@ -1990,25 +2030,14 @@ table.rekap-ringkas td { font-size: 15px; }
           <p class="caption">${esc(sesiDitutup.nama)}, NS ${esc(sesiDitutup.ns)}, mulai pukul ${esc(sesiDitutup.mulai)}. Isi hasil sebelum sesi ditutup.</p>
           ${pesanSelesai ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(pesanSelesai)}</div>` : ""}
           ${tim === "Packing" ? `
-          ${htmlBlokPacking(1)}
-          ${htmlBlokPacking(2)}
-          ${htmlBlokPacking(3)}
-          <div class="blok-insheet">
-            <h3>Insheet</h3>
-            <p class="caption">Isi kalau ada insheet. Kalau tidak ada, biarkan kosong atau isi 0.</p>
-            <div class="grid-2">
-              <div>
-                <label class="field">Berapa pack</label>
-                <input type="number" min="0" inputmode="decimal" data-field="pkInsheetPack" value="${esc(insheetPack)}" placeholder="0 jika tidak ada">
-              </div>
-              <div>
-                <label class="field">1 pack-nya berapa</label>
-                <input type="number" min="0" inputmode="decimal" data-field="pkInsheetIsi" value="${esc(insheetIsi)}" placeholder="Isi tiap pack insheet">
-              </div>
-            </div>
+          ${htmlDaftarBarisPacking()}
+          <div class="baris-insheet">
+            <span>Insheet</span>
+            <input type="number" min="0" inputmode="decimal" data-field="pkInsheetPack" value="${esc(insheetPack)}" placeholder="berapa pack" aria-label="Berapa pack insheet">
+            <input type="number" min="0" inputmode="decimal" data-field="pkInsheetIsi" value="${esc(insheetIsi)}" placeholder="1 pack-nya berapa" aria-label="Isi tiap pack insheet">
           </div>
           <div id="ringkas-packing">${teksRingkasPacking()}</div>
-          <p>Qty PO ${formatAngka(qtyPoSesi(sesiDitutup))}. Qty masuk gudang ${formatAngka(qtyMasukSesi(sesiDitutup))}. Qty hasil packing dijumlahkan dari Packing 1, Packing 2, dan Packing 3, terpisah dari insheet. Target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit, dihitung dari qty masuk gudang: qty 1.000 = 20 menit dan berlaku kelipatan${jumlahOrangSesi(sesiDitutup) > 1 ? `, dibagi ${jumlahOrangSesi(sesiDitutup)} orang` : ""}. Kanban ${esc(sesiDitutup.kanban)} hanya dicatat dan tidak mengubah target waktu Packing.</p>
+          <p>Qty PO ${formatAngka(qtyPoSesi(sesiDitutup))}. Qty masuk gudang ${formatAngka(qtyMasukSesi(sesiDitutup))}. Qty hasil packing dijumlahkan dari semua baris packing, terpisah dari insheet. Target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit, dihitung dari qty masuk gudang: qty 1.000 = 20 menit dan berlaku kelipatan${jumlahOrangSesi(sesiDitutup) > 1 ? `, dibagi ${jumlahOrangSesi(sesiDitutup)} orang` : ""}. Kanban ${esc(sesiDitutup.kanban)} hanya dicatat dan tidak mengubah target waktu Packing.</p>
           ` : `
           <div class="grid-2">
             <div>
@@ -2038,7 +2067,7 @@ table.rekap-ringkas td { font-size: 15px; }
     return `
       <section class="bagian">
         <h2>Input Sesi ${tim}</h2>
-        <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari Qty masuk gudang: qty 1.000 = 20 menit, dan berlaku kelipatan. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi Packing 1, lalu Packing 2 atau Packing 3 jika ada, dan Insheet jika ada. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari Qty masuk gudang. Contoh: Hijau dengan qty masuk gudang 500 lembar = 15 menit, Hijau dengan qty masuk gudang 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
+        <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari Qty masuk gudang: qty 1.000 = 20 menit, dan berlaku kelipatan. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi baris packing, tambah baris jika ada rincian lain, dan Insheet jika ada. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari Qty masuk gudang. Contoh: Hijau dengan qty masuk gudang 500 lembar = 15 menit, Hijau dengan qty masuk gudang 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
         ${pesan ? `<div class="callout info"><strong>Catatan</strong>${esc(pesan)}</div>` : ""}
         ${daftarHadir.length === 0 ? `<p>Semua petugas ${tim} tercatat absen hari ini.</p>` : `
           <div class="grid-2">
@@ -2449,6 +2478,16 @@ table.rekap-ringkas td { font-size: 15px; }
       simpanSelesai(tombol.getAttribute("data-tim"));
     } else if (aksi === "batal-selesai") {
       batalSelesai(tombol.getAttribute("data-tim"));
+    } else if (aksi === "tambah-packing") {
+      if (!Array.isArray(ui.pkBaris) || ui.pkBaris.length === 0) resetBarisPacking();
+      ui.pkBaris.push(barisPackingKosong());
+      gambar();
+    } else if (aksi === "hapus-packing") {
+      const indeks = Number(tombol.getAttribute("data-index"));
+      if (indeks > 0 && Array.isArray(ui.pkBaris) && ui.pkBaris[indeks]) {
+        ui.pkBaris.splice(indeks, 1);
+        gambar();
+      }
     } else if (aksi === "filter") {
       ui.filterTim = tombol.getAttribute("data-nilai");
       gambar();
@@ -2504,6 +2543,7 @@ table.rekap-ringkas td { font-size: 15px; }
       gambar();
       return;
     }
+    if (catatBarisPacking(el)) return;
     const field = el.getAttribute("data-field");
     if (field === "rekapTanggal") {
       if (el.value) pilihHariRekap(el.value);
@@ -2513,9 +2553,10 @@ table.rekap-ringkas td { font-size: 15px; }
   }
 
   function onKetik(ev) {
+    const barisPacking = catatBarisPacking(ev.target);
     const field = ev.target.getAttribute("data-field");
-    if (field) ui[field] = ev.target.value;
-    if (/^pk[123](Pack|Isi|Ket)$/.test(field || "") || field === "pkInsheetPack" || field === "pkInsheetIsi") {
+    if (!barisPacking && field) ui[field] = ev.target.value;
+    if (barisPacking || field === "pkInsheetPack" || field === "pkInsheetIsi") {
       const ringkas = document.getElementById("ringkas-packing");
       if (ringkas) ringkas.innerHTML = teksRingkasPacking();
     }

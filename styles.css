@@ -262,16 +262,51 @@ table {
 table.ringkas { min-width: 0; }
 table.ns-rekap { min-width: 1180px; }
 
-.blok-packing {
-  margin-top: 14px;
-  padding: 12px 12px 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
+.daftar-packing {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
 }
-.blok-packing h3 { margin: 0; font-size: 16px; }
-.blok-packing .opsional { color: var(--muted); font-weight: 500; font-size: 13px; }
-.blok-packing .field { margin-top: 8px; }
+.baris-input-packing {
+  display: grid;
+  grid-template-columns: 28px minmax(90px, 0.8fr) minmax(110px, 0.9fr) minmax(140px, 1.4fr) 36px;
+  gap: 8px;
+  align-items: center;
+}
+.kepala-packing {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.nomor-packing {
+  font-weight: 750;
+  text-align: center;
+}
+.hapus-packing {
+  appearance: none;
+  border: 0;
+  background: #f1f1ee;
+  color: var(--ink);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.baris-insheet {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.baris-insheet span { color: var(--muted); font-size: 14px; font-weight: 650; }
+.hasil-packing-kartu-gulir {
+  max-height: 280px;
+  overflow: auto;
+}
 
 .hasil-packing { margin: 14px 0 8px; }
 .hasil-packing-judul {
@@ -558,6 +593,13 @@ table.rekap-ringkas td { font-size: 15px; }
 @media (max-width: 560px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
+  .kepala-packing { display: none; }
+  .baris-input-packing {
+    grid-template-columns: 28px 1fr 1fr 36px;
+  }
+  .baris-input-packing input[data-pk-kolom="ket"] { grid-column: 2 / 4; }
+  .baris-insheet { grid-template-columns: 1fr 1fr; }
+  .baris-insheet span { grid-column: 1 / -1; }
   .rekap-angka .nilai { font-size: 28px; }
 }
 

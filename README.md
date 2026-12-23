@@ -21,7 +21,7 @@ Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kema
 
 Saat mulai, petugas mengisi Qty PO dan Qty masuk gudang. Target waktu QC dan Packing dihitung dari Qty masuk gudang. Kalau sesi lama hanya punya qty awal, nilai itu dibaca sebagai Qty PO, dan Qty masuk gudang yang belum ada memakai Qty PO. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Packing qty masuk gudang 1.000 untuk 1 orang = 20 menit, untuk 2 orang = 10 menit. QC Hijau qty masuk gudang 1.000 untuk 1 orang = 30 menit, untuk 2 orang = 15 menit.
 
-Saat Packing selesai, petugas mengisi Packing 1, dan boleh menambah Packing 2 atau Packing 3. Tiap baris berisi Jumlah Pack, Jumlah Per Pack, dan Keterangan. Hasilnya tampil sebagai total pack dan pcs, dengan rincian tiap baris. Insheet tetap diisi terpisah: berapa pack dan 1 pack-nya berapa.
+Saat Packing selesai, form dibuka dengan 1 baris. Tombol `+ Tambah Packing` menambah baris sebanyak yang dibutuhkan. Tiap baris berisi Jumlah Pack, Jumlah Per Pack, dan Keterangan. Hasilnya tampil sebagai total pack dan pcs, dengan rincian tiap baris. Insheet tetap diisi terpisah: berapa pack dan 1 pack-nya berapa.
 
 Kalau sesi sedang Hold, petugas bisa mulai barang lain. Sesi Hold baru bisa dilanjutkan setelah sesi yang sedang berjalan diselesaikan atau di-Hold, supaya satu orang tidak punya dua timer berjalan bersamaan.
 
