@@ -17,7 +17,7 @@ Versi lokal menyimpan data di folder `.data` pada komputer yang menjalankan apli
 
 Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam beberapa detik. Status di atas halaman menunjukkan apakah data sedang tersambung, misalnya `Live · sinkron 10.12`. Tombol `Segarkan` mengambil data terbaru secara manual.
 
-Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, dan `Semua hari`, serta pemilih tanggal, dipakai untuk melihat pekerjaan pada hari tertentu. Setiap baris rekap menampilkan hari dan tanggal sesi itu dikerjakan.
+Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, dan `Semua`, serta pemilih tanggal, dipakai untuk melihat pekerjaan pada hari tertentu. Ringkasan di atas menampilkan sesi selesai, sesi jalan atau hold, hasil QC, dan hasil packing. Tabel dibuka lewat `Rekap per Orang` atau `Rekap per No NS`. Klik No NS untuk melihat rincian tiap sesi.
 
 Saat mulai, petugas mengisi Qty PO dan Qty masuk gudang. Target waktu QC dan Packing dihitung dari Qty masuk gudang. Kalau sesi lama hanya punya qty awal, nilai itu dibaca sebagai Qty PO, dan Qty masuk gudang yang belum ada memakai Qty PO. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Packing qty masuk gudang 1.000 untuk 1 orang = 20 menit, untuk 2 orang = 10 menit. QC Hijau qty masuk gudang 1.000 untuk 1 orang = 30 menit, untuk 2 orang = 15 menit.
 

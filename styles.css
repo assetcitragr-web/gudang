@@ -329,6 +329,44 @@ tr.detail td { background: #fafafa; color: #333; }
 .metric .nama { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .metric .detail { color: var(--muted); font-size: 13px; margin-top: 6px; }
 
+.rekap-atas { padding: 14px 16px; }
+.rekap-atas .kontrol-hari { margin-top: 0; }
+.rekap-ringkas-bagian { padding: 20px; }
+.rekap-angka { margin-bottom: 18px; }
+.rekap-angka .metric { padding: 18px 16px; background: #fafaf8; }
+.rekap-angka .nilai { font-size: 32px; letter-spacing: -0.03em; line-height: 1.1; }
+.rekap-angka .nama { margin-top: 8px; font-size: 14px; }
+.subtab-rekap { margin: 4px 0 16px; }
+.absen-ringkas { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.catatan-kecil { color: var(--muted); font-size: 13px; margin-top: 3px; font-weight: 500; }
+.badge-baris { display: flex; flex-wrap: wrap; gap: 6px; }
+table.rekap-ringkas { min-width: 0; }
+table.rekap-ringkas th, table.rekap-ringkas td { padding: 14px 12px; white-space: normal; }
+table.rekap-ringkas td { font-size: 15px; }
+.detail-ns { display: grid; gap: 10px; padding: 4px 0; }
+.detail-sesi {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.detail-atas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.detail-atas span { color: var(--muted); }
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+.detail-grid span { display: block; color: var(--muted); font-size: 12px; }
+.detail-grid b { font-weight: 650; }
+.pill { background: #f3f3f0; }
+
 .baris-bar { margin: 0 0 12px; }
 .baris-bar .atas {
   display: flex;
@@ -446,10 +484,18 @@ tr.detail td { background: #fafafa; color: #333; }
 }
 
 @media (max-width: 900px) {
-  .grid-2, .grid-4 { grid-template-columns: 1fr; }
+  .grid-2, .grid-4 { grid-template-columns: 1fr 1fr; }
+  .detail-grid { grid-template-columns: 1fr 1fr; }
   .props div { grid-template-columns: 1fr; gap: 2px; }
   h1 { font-size: 26px; }
   #app { padding: 16px 12px 40px; }
+  .kontrol-hari { align-items: stretch; }
+}
+
+@media (max-width: 560px) {
+  .grid-2, .grid-4 { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .rekap-angka .nilai { font-size: 28px; }
 }
 
 @media (min-width: 901px) and (max-width: 1100px) {

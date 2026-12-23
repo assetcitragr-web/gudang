@@ -18,6 +18,7 @@
     tab: sessionStorage.getItem("qc-packing-tab") || "absen",
     filterTim: "Semua",
     nsDibuka: "",
+    rekapBagian: sessionStorage.getItem("qc-packing-rekap-bagian") === "ns" ? "ns" : "orang",
     rekapSemua: sessionStorage.getItem("qc-packing-rekap-semua") === "1",
     rekapTanggal: sessionStorage.getItem("qc-packing-rekap-tanggal") || "",
     qcMode: "sendiri",
@@ -281,19 +282,6 @@
     return `Packing utama: ${formatAngka(pack)} pack × ${formatAngka(isi)} = ${formatAngka(pack * isi)}. Insheet: ${formatAngka(insheetPack)} pack × ${formatAngka(insheetIsi)} = ${formatAngka(insheetPack * insheetIsi)}.`;
   }
 
-  function teksQtyNs(sesi, ambil) {
-    if (!sesi || sesi.length === 0) return "-";
-    return sesi.map((s) => `${s.tim} ${formatAngka(ambil(s))}`).join(", ");
-  }
-
-  function teksInsheetNs(sesi) {
-    const packing = (sesi || []).filter((s) => s.tim === "Packing");
-    if (packing.length === 0) return "-";
-    const selesai = packing.filter((s) => s.status === "selesai");
-    if (selesai.length === 0) return "Belum selesai";
-    return selesai.map((s) => teksInsheet(s)).join("; ");
-  }
-
   function targetWaktu(s) {
     const jumlahOrang = jumlahOrangSesi(s);
     const qty = qtyMasukSesi(s);
@@ -338,12 +326,6 @@
       return angka(s.qtyBagus) + angka(s.qtyReject);
     }
     return angka(s.qty);
-  }
-
-  function isiTampil(nilai, campur) {
-    if (campur) return "berbeda";
-    if (nilai === null || nilai === undefined || nilai === "") return "-";
-    return formatAngka(nilai);
   }
 
   function holdSelesai(s) {
@@ -1132,23 +1114,6 @@
     return sesiHariDipilih().filter((s) => ui.filterTim === "Semua" || s.tim === ui.filterTim);
   }
 
-  function daftarTanggalSesi() {
-    const hitung = new Map();
-    data.sesi.forEach((s) => {
-      const hari = tanggalSesi(s);
-      if (!hari) return;
-      hitung.set(hari, (hitung.get(hari) || 0) + 1);
-    });
-    return Array.from(hitung.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }
-
-  function teksHariSesi(daftar) {
-    return Array.from(new Set((daftar || []).map((s) => tanggalSesi(s)).filter(Boolean)))
-      .sort()
-      .map((hari) => teksTanggal(hari, true))
-      .join(", ");
-  }
-
   function rekapNs() {
     const grup = new Map();
     sesiTampil().forEach((s) => {
@@ -1184,55 +1149,6 @@
       grup.set(s.ns, ada);
     });
     return Array.from(grup.values()).sort((a, b) => a.ns.localeCompare(b.ns));
-  }
-
-  function detailNsOrang() {
-    const grup = new Map();
-    sesiTampil().forEach((s) => {
-      anggotaSesi(s).forEach((namaAnggota) => {
-        const pembagi = anggotaSesi(s).length;
-        const kunci = `${s.tim}|${s.ns}|${namaAnggota}`;
-        const ada = grup.get(kunci) ?? {
-          ns: s.ns,
-          tim: s.tim,
-          nama: namaAnggota,
-          qty: 0,
-          bagus: 0,
-          reject: 0,
-          pack: 0,
-          isi: null,
-          isiCampur: false,
-          menit: 0,
-          hold: 0,
-          selesai: 0,
-          berjalan: 0,
-          bersama: false,
-          sesi: [],
-        };
-        ada.sesi.push(s);
-        if (pembagi > 1) ada.bersama = true;
-        ada.hold += holdSelesai(s);
-        if (s.status === "selesai") {
-          ada.selesai += 1;
-          ada.qty += qtySesi(s) / pembagi;
-          ada.bagus += angka(s.qtyBagus) / pembagi;
-          ada.reject += angka(s.qtyReject) / pembagi;
-          ada.pack += angka(s.jumlahPack) / pembagi;
-          if (s.tim === "Packing") {
-            const isi = angka(s.isiPerPack);
-            if (ada.isi === null) ada.isi = isi;
-            else if (ada.isi !== isi) ada.isiCampur = true;
-          }
-          ada.menit += s.durasiMenit ?? 0;
-        } else {
-          ada.berjalan += 1;
-        }
-        grup.set(kunci, ada);
-      });
-    });
-    return Array.from(grup.values()).sort(
-      (a, b) => a.ns.localeCompare(b.ns) || a.tim.localeCompare(b.tim) || a.nama.localeCompare(b.nama)
-    );
   }
 
   function htmlSaklar(id, label, checked, aksi) {
@@ -1486,57 +1402,101 @@
     `;
   }
 
-  function htmlBar(items, satuan) {
-    const maks = Math.max(1, ...items.map((i) => i.value));
-    if (items.length === 0) return `<p class="kosong">Belum ada data.</p>`;
-    return items.map((i) => `
-      <div class="baris-bar">
-        <div class="atas"><span>${esc(i.label)}</span><span>${esc(i.display)}</span></div>
-        <div class="jalur"><div class="isi" style="width:${Math.max(4, (i.value / maks) * 100)}%"></div></div>
-        <div class="meta-bar">${esc(i.meta)}</div>
+  function teksQtyPoMasuk(sesi) {
+    const unik = [];
+    (sesi || []).forEach((s) => {
+      const teks = `${formatAngka(qtyPoSesi(s))} / ${formatAngka(qtyMasukSesi(s))}`;
+      if (!unik.includes(teks)) unik.push(teks);
+    });
+    return unik.join(" · ") || "-";
+  }
+
+  function badgeStatusDaftar(sesi) {
+    const daftar = sesi || [];
+    const badge = [];
+    if (daftar.some((s) => s.status === "berjalan")) badge.push(`<span class="pill jalan">Jalan</span>`);
+    if (daftar.some((s) => s.status === "hold")) badge.push(`<span class="pill hold">Hold</span>`);
+    if (daftar.length > 0 && daftar.every((s) => s.status === "selesai")) badge.push(`<span class="pill ok">Selesai</span>`);
+    if (daftar.some((s) => s.status === "selesai" && lewatWaktu(s, s.durasiMenit))) badge.push(`<span class="pill warn">Lewat target</span>`);
+    if (daftar.some((s) => qtyKurang(s) > 0)) badge.push(`<span class="pill warn">Kurang qty</span>`);
+    return badge.join("") || "-";
+  }
+
+  function hasilQcNs(r) {
+    if (!r.adaQc) return "-";
+    const selesai = r.sesi.some((s) => s.tim === "QC" && s.status === "selesai");
+    if (!selesai) return "Belum selesai";
+    return `${formatAngka(r.qcBagus)} bagus · ${formatAngka(r.qcReject)} reject`;
+  }
+
+  function hasilPackingNs(r) {
+    if (!r.adaPk) return "-";
+    const selesai = r.sesi.filter((s) => s.tim === "Packing" && s.status === "selesai");
+    if (selesai.length === 0) return "Belum selesai";
+    const insheet = selesai.reduce((jumlah, s) => jumlah + qtyInsheet(s), 0);
+    const utama = `${formatAngka(r.pkPack)} pack · ${formatAngka(r.pkQty)}`;
+    return insheet > 0 ? `${utama}<div class="catatan-kecil">Insheet ${formatAngka(insheet)}</div>` : utama;
+  }
+
+  function htmlDetailNs(sesi) {
+    return `
+      <div class="detail-ns">
+        ${sesi.map((s) => {
+          const kurang = qtyKurang(s);
+          const lewat = s.status === "selesai" && lewatWaktu(s, s.durasiMenit);
+          const hasil = s.status !== "selesai"
+            ? "Belum selesai"
+            : s.tim === "QC"
+              ? `${formatAngka(angka(s.qtyBagus))} bagus · ${formatAngka(angka(s.qtyReject))} reject`
+              : `${formatAngka(angka(s.jumlahPack))} pack × ${formatAngka(angka(s.isiPerPack))} = ${formatAngka(qtySesi(s))}`;
+          return `
+            <article class="detail-sesi">
+              <div class="detail-atas">
+                <strong>${esc(kerjaBersama(s) ? `${s.nama} · kerja bersama` : s.nama)}</strong>
+                <span>${esc(s.tim)}</span>
+                ${badgeStatusDaftar([s])}
+              </div>
+              <div class="detail-grid">
+                <div><span>Qty PO / Masuk</span><b>${esc(teksQtyPo(s))} / ${esc(teksQtyMasuk(s))}</b></div>
+                <div><span>Waktu</span><b>${esc(s.mulai || "-")}–${esc(s.selesai || "...")}</b></div>
+                <div><span>Durasi / Target</span><b>${s.durasiMenit === null || s.durasiMenit === undefined ? "-" : `${formatAngka(s.durasiMenit)} mnt`} / ${formatAngka(targetWaktu(s))} mnt</b></div>
+                <div><span>Hasil</span><b>${esc(hasil)}</b></div>
+                <div><span>Kanban</span><b>${esc(s.kanban || "-")}</b></div>
+                <div><span>Hold</span><b>${formatAngka(holdSelesai(s))} mnt${alasanHold(s) !== "-" ? ` · ${esc(alasanHold(s))}` : ""}</b></div>
+                ${s.tim === "Packing" ? `<div><span>Insheet</span><b>${esc(s.status === "selesai" ? teksInsheet(s).replace(/^Insheet: /, "") : "Belum selesai")}</b></div>` : ""}
+                ${kurang > 0 ? `<div><span>Kurang qty</span><b>${formatAngka(kurang)}</b></div>` : ""}
+                ${lewat ? `<div><span>Alasan lewat target</span><b>${esc(s.alasanLewat || "-")}</b></div>` : ""}
+              </div>
+            </article>
+          `;
+        }).join("")}
       </div>
-    `).join("");
+    `;
   }
 
   function htmlKontrolRekap() {
     const hariAktif = tanggalDipilih();
     const hariIniYmd = hariIni();
     const kemarin = geserTanggal(hariIniYmd, -1);
-    const judulHari = ui.rekapSemua ? "Semua hari" : teksTanggal(hariAktif, false);
-    const chips = daftarTanggalSesi();
     return `
-      <section class="bagian">
-        <div class="kepala-bagian">
-          <div>
-            <h2>Dashboard Rekap</h2>
-            <p class="judul-hari" id="judul-hari-rekap">${esc(judulHari)}</p>
-            <p class="caption">Pilih hari untuk melihat input pada tanggal itu. Semua angka, notice, rekap per orang, dan rekap per No NS mengikuti hari yang dipilih.</p>
-          </div>
-          <div class="seg kotak">
-            <button class="${ui.filterTim === "Semua" ? "aktif" : ""}" data-aksi="filter" data-nilai="Semua">Semua</button>
-            <button class="${ui.filterTim === "QC" ? "aktif" : ""}" data-aksi="filter" data-nilai="QC">QC</button>
-            <button class="${ui.filterTim === "Packing" ? "aktif" : ""}" data-aksi="filter" data-nilai="Packing">Packing</button>
-          </div>
-        </div>
+      <section class="bagian rekap-atas">
         <div class="kontrol-hari">
           <div class="seg kotak">
             <button class="${!ui.rekapSemua && hariAktif === hariIniYmd ? "aktif" : ""}" data-aksi="rekap-hari-ini">Hari ini</button>
             <button class="${!ui.rekapSemua && hariAktif === kemarin ? "aktif" : ""}" data-aksi="rekap-kemarin">Kemarin</button>
-            <button class="${ui.rekapSemua ? "aktif" : ""}" data-aksi="rekap-semua">Semua hari</button>
+            <button class="${ui.rekapSemua ? "aktif" : ""}" data-aksi="rekap-semua">Semua</button>
           </div>
           <div class="pilih-tanggal">
             <button type="button" class="btn diam kecil" data-aksi="rekap-mundur" aria-label="Hari sebelumnya">‹</button>
             <input type="date" data-field="rekapTanggal" value="${esc(hariAktif)}" aria-label="Pilih tanggal rekap">
             <button type="button" class="btn diam kecil" data-aksi="rekap-maju" aria-label="Hari berikutnya">›</button>
           </div>
-        </div>
-        ${chips.length ? `
-          <div class="chip-hari">
-            ${chips.map(([hari, jumlah]) => `
-              <button type="button" class="chip-tanggal${!ui.rekapSemua && hariAktif === hari ? " aktif" : ""}" data-aksi="rekap-pilih" data-nilai="${esc(hari)}">${esc(teksTanggal(hari, true))} · ${jumlah}</button>
-            `).join("")}
+          <div class="seg kotak">
+            <button class="${ui.filterTim === "Semua" ? "aktif" : ""}" data-aksi="filter" data-nilai="Semua">Semua tim</button>
+            <button class="${ui.filterTim === "QC" ? "aktif" : ""}" data-aksi="filter" data-nilai="QC">QC</button>
+            <button class="${ui.filterTim === "Packing" ? "aktif" : ""}" data-aksi="filter" data-nilai="Packing">Packing</button>
           </div>
-        ` : ""}
+        </div>
       </section>
     `;
   }
@@ -1544,263 +1504,96 @@
   function htmlRekap() {
     const kontrol = htmlKontrolRekap();
     const judulHari = ui.rekapSemua ? "Semua hari" : teksTanggal(tanggalDipilih(), false);
-    if (!ui.rekapSemua && sesiHariDipilih().length === 0) {
-      return `${kontrol}<section class="bagian"><p class="kosong">Belum ada data QC atau Packing pada ${esc(judulHari)}.</p></section>`;
-    }
     const orangRekap = rekapOrang().filter((r) => ui.filterTim === "Semua" || r.tim === ui.filterTim);
     const daftarSesi = sesiTampil();
     const selesai = daftarSesi.filter((s) => s.status === "selesai");
-    const totalQty = selesai.reduce((jumlah, s) => jumlah + qtySesi(s), 0);
     const totalBagus = selesai.filter((s) => s.tim === "QC").reduce((jumlah, s) => jumlah + angka(s.qtyBagus), 0);
     const totalReject = selesai.filter((s) => s.tim === "QC").reduce((jumlah, s) => jumlah + angka(s.qtyReject), 0);
-    const totalPack = selesai.filter((s) => s.tim === "Packing").reduce((jumlah, s) => jumlah + angka(s.jumlahPack), 0);
     const totalPackQty = selesai.filter((s) => s.tim === "Packing").reduce((jumlah, s) => jumlah + qtySesi(s), 0);
-    const totalMenit = selesai.reduce((jumlah, s) => jumlah + (s.durasiMenit ?? 0), 0);
-    const totalHold = daftarSesi.reduce((jumlah, s) => jumlah + holdSelesai(s), 0);
-    const totalBerjalan = daftarSesi.filter((s) => s.status !== "selesai").length;
-    const jumlahHadir = data.orang.filter((o) => !o.absen && (ui.filterTim === "Semua" || o.tim === ui.filterTim)).length;
-    const jumlahAbsen = data.orang.filter((o) => o.absen && (ui.filterTim === "Semua" || o.tim === ui.filterTim)).length;
+    const jumlahJalan = daftarSesi.filter((s) => s.status === "berjalan").length;
+    const jumlahHold = daftarSesi.filter((s) => s.status === "hold").length;
     const nsRows = rekapNs();
-    const detail = detailNsOrang();
-    const notice = daftarSesi.filter((s) => s.status === "selesai" && (qtyKurang(s) > 0 || lewatWaktu(s, s.durasiMenit)));
     const absenHariIni = data.orang.filter((o) => o.absen && (ui.filterTim === "Semua" || o.tim === ui.filterTim));
+    const bagian = ui.rekapBagian === "ns" ? "ns" : "orang";
+
+    const tabelOrang = `
+      <div class="table-wrap">
+        <table class="rekap-ringkas">
+          <thead>
+            <tr>
+              <th>Nama</th><th class="angka">Sesi</th><th>Hasil</th><th class="angka">Waktu</th><th>Catatan</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${orangRekap.length === 0 ? `<tr><td colspan="5">Belum ada petugas.</td></tr>` : orangRekap.map((r) => {
+              const hasil = r.tim === "Packing"
+                ? `${formatAngka(r.pack)} pack · ${formatAngka(r.qty)}`
+                : `${formatAngka(r.qty)} pcs`;
+              const catatan = [];
+              if (r.berjalan > 0) catatan.push(`${r.berjalan} belum selesai`);
+              else if (r.selesai > 0) catatan.push("Selesai");
+              if (r.hold > 0) catatan.push(`Hold ${formatAngka(r.hold)} mnt`);
+              if (r.tim === "QC" && r.reject > 0) catatan.push(`Reject ${formatAngka(r.reject)}`);
+              if (r.tim === "Packing" && r.insheet > 0) catatan.push(`Insheet ${formatAngka(r.insheet)}`);
+              return `
+                <tr>
+                  <td><strong>${esc(r.nama)}</strong><div class="catatan-kecil">${esc(r.tim)}</div></td>
+                  <td class="angka">${r.jumlahSesi}</td>
+                  <td>${esc(hasil)}</td>
+                  <td class="angka">${formatAngka(r.menit)} mnt</td>
+                  <td>${esc(catatan.join(" · ") || "-")}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    const tabelNs = `
+      <div class="table-wrap">
+        <table class="rekap-ringkas">
+          <thead>
+            <tr>
+              <th>No NS</th><th>Qty PO / Masuk</th><th>Hasil QC</th><th>Hasil Packing</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${nsRows.length === 0 ? `<tr><td colspan="5">Belum ada No NS.</td></tr>` : nsRows.flatMap((r) => {
+              const terbuka = ui.nsDibuka === r.ns;
+              const utama = `
+                <tr>
+                  <td><button class="ns-btn" data-aksi="buka-ns" data-ns="${esc(r.ns)}">${terbuka ? "▾" : "▸"} ${esc(r.ns)}</button></td>
+                  <td>${esc(teksQtyPoMasuk(r.sesi))}</td>
+                  <td>${esc(hasilQcNs(r))}</td>
+                  <td>${hasilPackingNs(r)}</td>
+                  <td><div class="badge-baris">${badgeStatusDaftar(r.sesi)}</div></td>
+                </tr>
+              `;
+              if (!terbuka) return [utama];
+              return [utama, `<tr class="detail"><td colspan="5">${htmlDetailNs(r.sesi)}</td></tr>`];
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
 
     return `
       ${kontrol}
-      <section class="bagian">
-        <div class="kepala-bagian">
-          <div>
-            <h2>Ringkasan ${esc(judulHari)}</h2>
-            <p class="caption">Ringkasan input pada hari yang dipilih, termasuk yang sudah selesai dan alasan hold. Kehadiran di bawah adalah catatan absensi yang sedang berlaku.</p>
-          </div>
+      <section class="bagian rekap-ringkas-bagian">
+        <div class="grid-4 rekap-angka">
+          <div class="metric"><div class="nilai">${selesai.length}</div><div class="nama">Sesi Selesai</div></div>
+          <div class="metric"><div class="nilai">${jumlahJalan} / ${jumlahHold}</div><div class="nama">Jalan / Hold</div></div>
+          <div class="metric"><div class="nilai">${formatAngka(totalBagus + totalReject)}</div><div class="nama">Hasil QC</div></div>
+          <div class="metric"><div class="nilai">${formatAngka(totalPackQty)}</div><div class="nama">Hasil Packing</div></div>
         </div>
-        <p>Durasi kerja dihitung dari klik Mulai sampai klik Selesai, lalu dikurangi waktu hold. Qty QC adalah qty bagus ditambah qty reject. Qty Packing adalah Packingnya × isi per pack.</p>
-        <div class="grid-4">
-          <div class="metric"><div class="nilai">${jumlahHadir} hadir</div><div class="nama">Kehadiran</div><div class="detail">${jumlahAbsen} absen</div></div>
-          <div class="metric"><div class="nilai">${formatAngka(totalQty)} pcs</div><div class="nama">Total Qty Selesai</div><div class="detail">${selesai.length} input selesai</div></div>
-          <div class="metric"><div class="nilai">${ui.filterTim === "Packing" ? `${formatAngka(totalPack)} pack` : `${formatAngka(totalBagus)} pcs`}</div><div class="nama">${ui.filterTim === "Packing" ? "Packingnya" : "Qty Bagus"}</div><div class="detail">${ui.filterTim === "Packing" ? `Qty hasil packing: ${formatAngka(totalPackQty)}` : ui.filterTim === "QC" ? `Qty reject: ${formatAngka(totalReject)} pcs` : `Qty reject: ${formatAngka(totalReject)} pcs. Packing: ${formatAngka(totalPack)} pack, qty ${formatAngka(totalPackQty)}`}</div></div>
-          <div class="metric"><div class="nilai">${formatAngka(totalMenit)} menit</div><div class="nama">Total Durasi Kerja</div><div class="detail">Hold tidak dihitung: ${formatAngka(totalHold)} menit. ${totalBerjalan} sesi belum selesai</div></div>
+        ${absenHariIni.length ? `<p class="absen-ringkas">Absen: ${esc(absenHariIni.map((o) => `${o.nama} (${o.tim})`).join(", "))}</p>` : ""}
+        ${!ui.rekapSemua && daftarSesi.length === 0 ? `<p class="kosong">Belum ada data pada ${esc(judulHari)}.</p>` : ""}
+        <div class="seg kotak subtab-rekap">
+          <button class="${bagian === "orang" ? "aktif" : ""}" data-aksi="rekap-bagian" data-nilai="orang">Rekap per Orang</button>
+          <button class="${bagian === "ns" ? "aktif" : ""}" data-aksi="rekap-bagian" data-nilai="ns">Rekap per No NS</button>
         </div>
-      </section>
-
-      <div class="grid-2">
-        <section class="bagian">
-          <h2>Qty Selesai per Orang</h2>
-          ${htmlBar(orangRekap.map((r) => ({
-            label: `${r.nama} (${r.tim})`,
-            value: r.qty,
-            display: `${formatAngka(r.qty)} pcs`,
-            meta: r.tim === "Packing" ? `Packingnya ${formatAngka(r.pack)} pack, isi per pack ${isiTampil(r.isi, r.isiCampur)}` : `Bagus ${formatAngka(r.bagus)} pcs, reject ${formatAngka(r.reject)} pcs`,
-          })))}
-        </section>
-        <section class="bagian">
-          <h2>Durasi Kerja per Orang</h2>
-          ${htmlBar(orangRekap.map((r) => ({
-            label: `${r.nama} (${r.tim})`,
-            value: r.menit,
-            display: `${formatAngka(r.menit)} menit`,
-            meta: `Hold ${formatAngka(r.hold)} menit tidak dihitung`,
-          })))}
-        </section>
-      </div>
-
-      <section class="bagian">
-        <h2>Rekap per Orang</h2>
-        <p class="caption">Semua input tiap orang dijumlahkan. Hasil kerja bersama dibagi rata ke tiap anggota tim. Orang yang absen tidak dimasukkan. Durasi kerja sudah dikurangi waktu hold.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nama</th><th>Tim</th><th class="angka">Jumlah Input</th><th class="angka">Selesai</th><th class="angka">Belum Selesai</th>
-                <th class="angka">Durasi Kerja</th><th class="angka">Waktu Hold</th><th class="angka">Qty Bagus</th><th class="angka">Qty Reject</th>
-                <th class="angka">Packingnya</th><th class="angka">Isi per Pack</th>
-                <th class="angka">Total Qty</th><th class="bungkus">Insheet</th><th>No NS</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${orangRekap.length === 0 ? `<tr><td colspan="14">Belum ada petugas hadir.</td></tr>` : orangRekap.map((r) => `
-                <tr>
-                  <td>${esc(r.nama)}</td>
-                  <td>${esc(r.tim)}</td>
-                  <td class="angka">${r.jumlahSesi}</td>
-                  <td class="angka">${r.selesai}</td>
-                  <td class="angka">${r.berjalan}</td>
-                  <td class="angka">${formatAngka(r.menit)} menit</td>
-                  <td class="angka">${formatAngka(r.hold)} menit</td>
-                  <td class="angka">${r.tim === "QC" ? `${formatAngka(r.bagus)} pcs` : "-"}</td>
-                  <td class="angka">${r.tim === "QC" ? `${formatAngka(r.reject)} pcs` : "-"}</td>
-                  <td class="angka">${r.tim === "Packing" ? `${formatAngka(r.pack)} pack` : "-"}</td>
-                  <td class="angka">${r.tim === "Packing" ? isiTampil(r.selesai ? r.isi : null, r.isiCampur) : "-"}</td>
-                  <td class="angka">${formatAngka(r.qty)} pcs</td>
-                  <td class="bungkus">${r.tim === "Packing" ? esc(r.teksInsheetOrang || "-") : "-"}</td>
-                  <td>${esc(r.daftarNs || "-")}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="bagian">
-        <h2>Rekap per No NS</h2>
-        <p class="caption">Setiap No NS tampil satu baris, termasuk kalau NS itu dikerjakan QC dan Packing. Qty PO dan Qty masuk gudang tampil per sesi. Insheet Packing ditampilkan terpisah dari hasil packing utama. Klik No NS untuk melihat hasil tiap orang. Kalau petugas Packing bekerja bersama, jumlah pack dan qty hasil dibagi rata, sedangkan isi per pack tetap sama untuk tiap orang.</p>
-        <div class="table-wrap">
-          <table class="ns-rekap">
-            <thead>
-              <tr>
-                <th>No NS</th><th>Hari</th><th>Petugas</th>
-                <th class="bungkus">Qty PO</th><th class="bungkus">Qty masuk gudang</th>
-                <th class="angka">QC Qty Bagus</th><th class="angka">QC Qty Reject</th>
-                <th class="angka">Packingnya</th><th class="angka">Isi per Pack</th><th class="angka">Packing Qty</th>
-                <th class="bungkus">Insheet</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${nsRows.length === 0 ? `<tr><td colspan="11">Belum ada No NS.</td></tr>` : nsRows.flatMap((r) => {
-                const terbuka = ui.nsDibuka === r.ns;
-                const utama = `
-                  <tr>
-                    <td><button class="ns-btn" data-aksi="buka-ns" data-ns="${esc(r.ns)}">${terbuka ? "▾" : "▸"} ${esc(r.ns)}</button></td>
-                    <td>${esc(teksHariSesi(r.sesi) || "-")}</td>
-                    <td>${esc(Array.from(r.petugas).join(", "))}</td>
-                    <td class="bungkus">${esc(teksQtyNs(r.sesi, qtyPoSesi))}</td>
-                    <td class="bungkus">${esc(teksQtyNs(r.sesi, qtyMasukSesi))}</td>
-                    <td class="angka">${r.adaQc ? `${formatAngka(r.qcBagus)} pcs` : "-"}</td>
-                    <td class="angka">${r.adaQc ? `${formatAngka(r.qcReject)} pcs` : "-"}</td>
-                    <td class="angka">${r.adaPk ? `${formatAngka(r.pkPack)} pack` : "-"}</td>
-                    <td class="angka">${r.adaPk ? isiTampil(r.pkIsi, r.pkIsiCampur) : "-"}</td>
-                    <td class="angka">${r.adaPk ? `${formatAngka(r.pkQty)} pcs` : "-"}${r.adaPk ? `<div class="insheet-baris">${esc(teksInsheetNs(r.sesi))}</div>` : ""}</td>
-                    <td class="bungkus">${esc(teksInsheetNs(r.sesi))}</td>
-                  </tr>
-                `;
-                if (!terbuka) return [utama];
-                const rinci = detail.filter((d) => d.ns === r.ns).map((d) => `
-                  <tr class="detail">
-                    <td>${d.bersama ? "Detail, dibagi rata" : "Detail"}</td>
-                    <td>${esc(teksHariSesi(d.sesi) || "-")}</td>
-                    <td>${esc(d.nama)} (${esc(d.tim)}${d.bersama ? ", kerja bersama" : ""})</td>
-                    <td class="bungkus">${esc(d.sesi.map((s) => teksQtyPo(s)).join(", "))}</td>
-                    <td class="bungkus">${esc(d.sesi.map((s) => teksQtyMasuk(s)).join(", "))}</td>
-                    <td class="angka">${d.tim === "QC" ? (d.selesai > 0 ? `${formatAngka(d.bagus)} pcs` : "Belum selesai") : "-"}</td>
-                    <td class="angka">${d.tim === "QC" ? (d.selesai > 0 ? `${formatAngka(d.reject)} pcs` : "Belum selesai") : "-"}</td>
-                    <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? `${formatAngka(d.pack)} pack` : "Belum selesai") : "-"}</td>
-                    <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? isiTampil(d.isi, d.isiCampur) : "Belum selesai") : "-"}</td>
-                    <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? `${formatAngka(d.qty)} pcs` : "Belum selesai") : "-"}${d.tim === "Packing" && d.selesai > 0 ? `<div class="insheet-baris">${esc(d.sesi.filter((s) => s.status === "selesai").map((s) => teksInsheet(s)).join("; "))}</div>` : ""}</td>
-                    <td class="bungkus">${d.tim === "Packing" ? esc(d.sesi.filter((s) => s.status === "selesai").map((s) => teksInsheet(s)).join("; ") || "Belum selesai") : "-"}</td>
-                  </tr>
-                `);
-                return [utama, ...rinci];
-              }).join("")}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="bagian">
-        <h2>Rincian Semua Input</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Hari</th><th>Tim</th><th>Nama</th><th>No NS</th><th>Kanban</th><th class="angka">Qty PO</th><th class="angka">Qty masuk gudang</th>
-                <th>Mulai</th><th>Selesai</th><th class="angka">Durasi Kerja</th><th class="angka">Target Waktu</th>
-                <th class="angka">Waktu Hold</th><th class="bungkus">Alasan Hold</th><th class="bungkus">Alasan Lewat Waktu</th><th class="angka">Qty Bagus</th><th class="angka">Qty Reject</th>
-                <th class="angka">Packingnya</th><th class="angka">Isi per Pack</th><th class="angka">Qty Hasil</th><th class="bungkus">Insheet</th><th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${daftarSesi.length === 0 ? `<tr><td colspan="22">Belum ada input.</td></tr>` : daftarSesi.map((s) => `
-                <tr>
-                  <td>${esc(teksTanggal(tanggalSesi(s), true) || "-")}</td>
-                  <td>${esc(s.tim)}</td>
-                  <td>${esc(kerjaBersama(s) ? `${s.nama} (kerja bersama)` : s.nama)}</td>
-                  <td>${esc(s.ns)}</td>
-                  <td>${esc(s.kanban)}</td>
-                  <td class="angka">${esc(teksQtyPo(s))}</td>
-                  <td class="angka">${esc(teksQtyMasuk(s))}</td>
-                  <td>${esc(s.mulai)}</td>
-                  <td>${esc(s.selesai || "-")}</td>
-                  <td class="angka">${s.durasiMenit === null ? "-" : `${formatAngka(s.durasiMenit)} menit`}</td>
-                  <td class="angka">${formatAngka(targetWaktu(s))} menit</td>
-                  <td class="angka">${formatAngka(holdSelesai(s))} menit</td>
-                  <td class="bungkus">${esc(alasanHold(s))}</td>
-                  <td class="bungkus">${esc(s.status === "selesai" && s.alasanLewat ? s.alasanLewat : "-")}</td>
-                  <td class="angka">${s.tim === "QC" && s.status === "selesai" ? `${formatAngka(angka(s.qtyBagus))} pcs` : "-"}</td>
-                  <td class="angka">${s.tim === "QC" && s.status === "selesai" ? `${formatAngka(angka(s.qtyReject))} pcs` : "-"}</td>
-                  <td class="angka">${s.tim === "Packing" && s.status === "selesai" ? `${formatAngka(angka(s.jumlahPack))} pack` : "-"}</td>
-                  <td class="angka">${s.tim === "Packing" && s.status === "selesai" ? formatAngka(angka(s.isiPerPack)) : "-"}</td>
-                  <td class="angka">${s.status === "selesai" ? `${formatAngka(qtySesi(s))} pcs` : "-"}</td>
-                  <td class="bungkus">${esc(teksInsheet(s))}</td>
-                  <td>${s.status === "selesai" ? `<span class="pill ok">Selesai</span>` : s.status === "hold" ? `<span class="pill hold">Hold</span>` : `<span class="pill jalan">Berjalan</span>`}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="bagian">
-        <h2>Target Waktu per Warna Kanban</h2>
-        <p class="caption">Tabel warna kanban ini berlaku untuk QC. Target QC dihitung per 1.000 lembar: Hijau 30 menit, Biru 45 menit, Merah 60 menit. Target itu berlaku kelipatan dari Qty masuk gudang. Contoh: kanban Hijau dengan qty masuk gudang 500 lembar = 15 menit, dan kanban Hijau dengan qty masuk gudang 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Hijau dengan qty masuk gudang 1.000 lembar untuk 2 orang = 15 menit. Sesi lama yang belum punya Qty masuk gudang memakai Qty PO.</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Kanban</th><th>Karakteristik</th><th>Target waktu QC / 1.000 lembar</th></tr></thead>
-            <tbody>
-              ${DATA_KANBAN.map((k) => `<tr><td>${k.warna}</td><td>${esc(k.karakteristik)}</td><td>${k.target} menit</td></tr>`).join("")}
-            </tbody>
-          </table>
-        </div>
-        <p class="caption">Untuk Packing, target waktu berdasarkan Qty masuk gudang, bukan warna kanban. Qty 1.000 = 20 menit, dan berlaku kelipatan. Contoh: qty 500 = 10 menit, qty 1.000 = 20 menit, qty 2.000 = 40 menit, qty 3.000 = 60 menit. Kalau dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: qty 1.000 untuk 2 orang = 10 menit. Sesi lama yang belum punya Qty masuk gudang memakai Qty PO.</p>
-      </section>
-
-      <section class="bagian">
-        <h2>Notice Qty Kurang dan Lewat Waktu</h2>
-        <p class="caption">Untuk QC, qty kurang muncul kalau qty bagus ditambah qty reject lebih kecil dari Qty masuk gudang. Untuk Packing, qty hasil adalah Packingnya × isi per pack, dan qty kurang muncul kalau hasil itu lebih kecil dari Qty masuk gudang. Insheet tidak dihitung sebagai hasil packing utama. Lewat waktu muncul kalau durasi kerja sesi QC atau Packing yang sudah selesai melebihi target waktunya. Target QC mengikuti warna kanban dan berlaku kelipatan dari Qty masuk gudang. Target Packing mengikuti Qty masuk gudang dan juga berlaku kelipatan. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Kalau lewat dari target, alasan yang diisi tampil di kolom Alasan Lewat Waktu. Sesi lama yang belum punya Qty masuk gudang memakai Qty PO.</p>
-        ${notice.length === 0 ? `<p class="kosong">Belum ada sesi selesai yang qty-nya kurang atau lewat dari target waktu.</p>` : `
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Hari</th><th>No NS</th><th>Tim</th><th>Petugas</th><th>Kanban</th><th>Qty PO</th><th>Qty masuk gudang</th><th>Qty Hasil</th>
-                  <th>Notice Qty</th><th>Target Waktu</th><th>Durasi Kerja</th><th>Notice Waktu</th><th class="bungkus">Alasan Lewat Waktu</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${notice.map((s) => `
-                  <tr>
-                    <td>${esc(teksTanggal(tanggalSesi(s), true) || "-")}</td>
-                    <td>${esc(s.ns)}</td>
-                    <td>${esc(s.tim)}</td>
-                    <td>${esc(s.nama)}</td>
-                    <td>${esc(s.kanban)}</td>
-                    <td>${esc(teksQtyPo(s))}</td>
-                    <td>${esc(teksQtyMasuk(s))}</td>
-                    <td>${formatAngka(qtySesi(s))}${s.tim === "Packing" ? "" : " lembar"}</td>
-                    <td>${qtyKurang(s) > 0 ? `<span class="pill warn">Qty kurang ${formatAngka(qtyKurang(s))}${s.tim === "Packing" ? "" : " lembar"}</span>` : "Qty sesuai"}</td>
-                    <td>${formatAngka(targetWaktu(s))} menit</td>
-                    <td>${formatAngka(s.durasiMenit ?? 0)} menit</td>
-                    <td>${lewatWaktu(s, s.durasiMenit) ? `<span class="pill warn">Lewat ${formatAngka((s.durasiMenit ?? 0) - targetWaktu(s))} menit</span>` : "Sesuai target"}</td>
-                    <td class="bungkus">${esc(s.alasanLewat || "-")}</td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        `}
-      </section>
-
-      <section class="bagian">
-        <h2>Yang Absen Hari Ini</h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Nama</th><th>Tim</th><th>Keterangan</th></tr></thead>
-            <tbody>
-              ${absenHariIni.length === 0 ? `<tr><td colspan="3">Tidak ada yang absen.</td></tr>` : absenHariIni.map((o) => `
-                <tr><td>${esc(o.nama)}</td><td>${esc(o.tim)}</td><td><span class="pill warn">Absen</span></td></tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
+        ${bagian === "ns" ? tabelNs : tabelOrang}
       </section>
     `;
   }
@@ -1924,6 +1717,10 @@
       batalSelesai(tombol.getAttribute("data-tim"));
     } else if (aksi === "filter") {
       ui.filterTim = tombol.getAttribute("data-nilai");
+      gambar();
+    } else if (aksi === "rekap-bagian") {
+      ui.rekapBagian = tombol.getAttribute("data-nilai") === "ns" ? "ns" : "orang";
+      sessionStorage.setItem("qc-packing-rekap-bagian", ui.rekapBagian);
       gambar();
     } else if (aksi === "rekap-hari-ini") {
       pilihHariRekap(hariIni());
