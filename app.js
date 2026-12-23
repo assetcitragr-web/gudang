@@ -985,7 +985,6 @@
         const pack = selesai.reduce((jumlah, s) => jumlah + angka(s.jumlahPack) / bagian(s), 0);
         const isiNilai = selesai.map((s) => angka(s.isiPerPack));
         const isiCampur = isiNilai.some((n) => n !== isiNilai[0]);
-        const perJam = menit > 0 ? (qty / menit) * 60 : 0;
         return {
           nama: o.nama,
           tim: o.tim,
@@ -1000,7 +999,6 @@
           pack,
           isi: selesai.length ? isiNilai[0] : null,
           isiCampur,
-          perJam,
           daftarNs: Array.from(new Set(milik.map((s) => s.ns))).join(", "),
         };
       });
@@ -1476,11 +1474,11 @@
                 <th>Nama</th><th>Tim</th><th class="angka">Jumlah Input</th><th class="angka">Selesai</th><th class="angka">Belum Selesai</th>
                 <th class="angka">Durasi Kerja</th><th class="angka">Waktu Hold</th><th class="angka">Qty Bagus</th><th class="angka">Qty Reject</th>
                 <th class="angka">Packingnya</th><th class="angka">Isi per Pack</th>
-                <th class="angka">Total Qty</th><th class="angka">Qty per Jam</th><th>No NS</th>
+                <th class="angka">Total Qty</th><th>No NS</th>
               </tr>
             </thead>
             <tbody>
-              ${orangRekap.length === 0 ? `<tr><td colspan="14">Belum ada petugas hadir.</td></tr>` : orangRekap.map((r) => `
+              ${orangRekap.length === 0 ? `<tr><td colspan="13">Belum ada petugas hadir.</td></tr>` : orangRekap.map((r) => `
                 <tr>
                   <td>${esc(r.nama)}</td>
                   <td>${esc(r.tim)}</td>
@@ -1494,7 +1492,6 @@
                   <td class="angka">${r.tim === "Packing" ? `${formatAngka(r.pack)} pack` : "-"}</td>
                   <td class="angka">${r.tim === "Packing" ? isiTampil(r.selesai ? r.isi : null, r.isiCampur) : "-"}</td>
                   <td class="angka">${formatAngka(r.qty)} pcs</td>
-                  <td class="angka">${r.menit > 0 ? `${formatAngka(r.perJam)} pcs` : "-"}</td>
                   <td>${esc(r.daftarNs || "-")}</td>
                 </tr>
               `).join("")}
