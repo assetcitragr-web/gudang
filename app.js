@@ -610,7 +610,7 @@
       return;
     }
     try {
-      const res = await fetch("/api/state", { cache: "no-store" });
+      const res = await fetch("./api/state", { cache: "no-store" });
       if (res.ok) {
         const body = await res.json();
         if (body && body.ok && body.state) {
@@ -662,7 +662,7 @@
     }
     sedangSimpan = true;
     try {
-      const res = await fetch("/api/state", {
+      const res = await fetch("./api/state", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ state: salinanData() }),
@@ -700,7 +700,7 @@
       if (pernahBersama && (adaPerubahanLokal || sedangSimpan)) return;
       const sudahPernahBersama = pernahBersama;
       const revisiSebelum = Number(data.revision) || 0;
-      const res = await fetch("/api/state", { cache: "no-store" });
+      const res = await fetch("./api/state", { cache: "no-store" });
       if (!res.ok) throw new Error("gagal tarik");
       const body = await res.json();
       if (!body || !body.ok || !body.state) throw new Error("data tidak lengkap");

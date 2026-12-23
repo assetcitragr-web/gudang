@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node --env-file-if-exists=.env.local server.mjs",
+    "import:state": "node --env-file-if-exists=.env.local server.mjs --import",
     "build:standalone": "node scripts/build-standalone.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "3.0.1"
+    "@vercel/blob": "3.0.1",
+    "pg": "^8.23.1"
   }
 }

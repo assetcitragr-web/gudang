@@ -6,14 +6,26 @@ Alamat uji coba: https://input-qc-packing.vercel.app/
 
 ## Menjalankan lokal
 
+Gunakan Node.js 24 dan PostgreSQL. Simpan konfigurasi lokal di `.env.local` yang diabaikan Git.
+
+```dotenv
+DATABASE_URL=postgresql://pt_qc_packing:PASSWORD@127.0.0.1:5432/pt_qc_packing
+HOST=127.0.0.1
+PORT=4173
+```
+
 ```bash
-npm install
+npm ci
+# Jika ada data lama, jalankan sekali sebelum start pertama
+# npm run import:state -- .data/state.json
 npm start
 ```
 
 Buka `http://127.0.0.1:4173`.
 
-Versi lokal menyimpan data di folder `.data` pada komputer yang menjalankan aplikasi. Versi yang di-host memakai penyimpanan bersama, jadi isian tidak ikut tersimpan di repositori ini.
+Server Node menyimpan data dalam tabel PostgreSQL `qc_packing_state` (JSONB). Impor menerima state langsung atau JSON hasil GET `/api/state`. Jika tabel sudah berisi data, impor ditolak. Tanpa impor, server menyiapkan petugas contoh saat pertama berjalan. Endpoint Vercel lama masih memakai Blob dan tidak tersinkron dengan VPS.
+
+Untuk iframe dan deployment VPS lihat `website-sistem/deploy/gudang/README.md` di Sistem Printhink.
 
 Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam beberapa detik. Status di atas halaman menunjukkan apakah data sedang tersambung, misalnya `Live · sinkron 10.12`. Tombol `Segarkan` mengambil data terbaru secara manual.
 

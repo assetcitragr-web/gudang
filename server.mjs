@@ -1,13 +1,15 @@
+import { Pool } from "pg";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gabungState, jejakMasukAda, normalisasiState, sidikState } from "./lib/state-merge.js";
+import { gabungState, normalisasiState, sidikState } from "./lib/state-merge.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4173);
-const DATA_DIR = path.join(__dirname, ".data");
-const DATA_FILE = process.env.STATE_FILE || path.join(DATA_DIR, "state.json");
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL wajib diisi untuk Gudang.");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000 });
+pool.on("error", error => console.error("PostgreSQL", error.code));
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -37,19 +39,27 @@ function keadaanAwal() {
   });
 }
 
-function bacaState() {
-  try {
-    const data = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-    if (!data || !Array.isArray(data.orang) || !Array.isArray(data.sesi)) return keadaanAwal();
-    return normalisasiState(data);
-  } catch {
-    return keadaanAwal();
-  }
+await pool.query(`CREATE TABLE IF NOT EXISTS qc_packing_state (
+  id smallint PRIMARY KEY CHECK (id = 1),
+  state jsonb NOT NULL CHECK (jsonb_typeof(state) = 'object')
+)`);
+
+if (process.argv[2] === "--import") {
+  const source = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+  const data = source.state ?? source;
+  if (!Array.isArray(data.orang) || !Array.isArray(data.sesi)) throw new Error("Format QC tidak valid.");
+  // A duplicate primary key must stop the import, never replace existing work.
+  await pool.query("INSERT INTO qc_packing_state VALUES (1, $1)", [normalisasiState(data)]);
+  await pool.end();
+  console.log("Impor QC dan Packing selesai.");
+  process.exit(0);
 }
 
-function tulisState(state) {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2));
+await pool.query("INSERT INTO qc_packing_state VALUES (1, $1) ON CONFLICT DO NOTHING", [keadaanAwal()]);
+
+async function bacaState(client = pool, lock = false) {
+  const result = await client.query("SELECT state FROM qc_packing_state WHERE id = 1" + (lock ? " FOR UPDATE" : ""));
+  return result.rows[0].state;
 }
 
 function kirimJson(res, status, body) {
@@ -65,20 +75,24 @@ function balasan(state) {
   return { ok: true, shared: true, revision: normal.revision, sidik: sidikState(normal), state: normal };
 }
 
-function simpanGabungan(masuk) {
-  let terakhir = null;
-  for (let percobaan = 0; percobaan < 5; percobaan += 1) {
-    const tersimpan = bacaState();
+async function simpanGabungan(masuk) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const tersimpan = await bacaState(client, true);
     const gabungan = gabungState(tersimpan, masuk);
     gabungan.revision = (Number(tersimpan.revision) || 0) + 1;
     gabungan.updatedAt = new Date().toISOString();
-    tulisState(gabungan);
-    terakhir = bacaState();
-    if (Number(terakhir.revision) === Number(gabungan.revision) && jejakMasukAda(terakhir, masuk)) {
-      return terakhir;
-    }
+    const result = await client.query("UPDATE qc_packing_state SET state = $1 WHERE id = 1 RETURNING state", [gabungan]);
+    await client.query("COMMIT");
+    // Hash the persisted JSONB order so the next poll sees the same fingerprint.
+    return result.rows[0].state;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-  return terakhir || bacaState();
 }
 
 function bacaBody(req) {
@@ -98,12 +112,12 @@ function bacaBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url || "/", `http://${req.headers.host}`);
+  const url = new URL(req.url || "/", "http://localhost");
 
   if (url.pathname === "/api/state") {
     try {
       if (req.method === "GET") {
-        kirimJson(res, 200, balasan(bacaState()));
+        kirimJson(res, 200, balasan(await bacaState()));
         return;
       }
       if (req.method === "PUT") {
@@ -113,7 +127,7 @@ const server = http.createServer(async (req, res) => {
           kirimJson(res, 400, { ok: false, error: "Data tidak lengkap." });
           return;
         }
-        kirimJson(res, 200, balasan(simpanGabungan(state)));
+        kirimJson(res, 200, balasan(await simpanGabungan(state)));
         return;
       }
       kirimJson(res, 405, { ok: false, error: "Metode tidak didukung." });
@@ -123,14 +137,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  let berkas = url.pathname === "/" ? "/index.html" : url.pathname;
-  berkas = path.normalize(berkas).replace(/^(\.\.[/\\])+/, "");
-  const penuh = path.join(__dirname, berkas);
-  if (!penuh.startsWith(__dirname)) {
-    res.writeHead(403);
-    res.end("Forbidden");
+  const berkas = url.pathname === "/" ? "/index.html" : url.pathname;
+  if (!["/index.html", "/app.js", "/styles.css", "/uji-coba-qc-packing.html"].includes(berkas)) {
+    res.writeHead(404);
+    res.end("Not found");
     return;
   }
+  const penuh = path.join(__dirname, berkas);
   fs.readFile(penuh, (err, data) => {
     if (err) {
       res.writeHead(404);
@@ -142,6 +155,7 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Uji coba QC dan Packing: http://127.0.0.1:${PORT}`);
+const host = process.env.HOST || "127.0.0.1";
+server.listen(PORT, host, () => {
+  console.log(`Uji coba QC dan Packing: http://${host}:${PORT}`);
 });
