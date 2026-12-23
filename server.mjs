@@ -2,11 +2,12 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gabungState, jejakMasukAda, normalisasiState, sidikState } from "./lib/state-merge.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4173);
 const DATA_DIR = path.join(__dirname, ".data");
-const DATA_FILE = path.join(DATA_DIR, "state.json");
+const DATA_FILE = process.env.STATE_FILE || path.join(DATA_DIR, "state.json");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -26,26 +27,28 @@ const AWAL_ORANG = [
 ];
 
 function keadaanAwal() {
-  return {
+  return normalisasiState({
     version: 1,
     updatedAt: null,
     orang: AWAL_ORANG,
     sesi: [],
     absenTersimpan: false,
     tanggalAbsen: null,
-  };
+  });
 }
 
 function bacaState() {
   try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    const data = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    if (!data || !Array.isArray(data.orang) || !Array.isArray(data.sesi)) return keadaanAwal();
+    return normalisasiState(data);
   } catch {
     return keadaanAwal();
   }
 }
 
 function tulisState(state) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2));
 }
 
@@ -55,6 +58,27 @@ function kirimJson(res, status, body) {
     "Cache-Control": "no-store",
   });
   res.end(JSON.stringify(body));
+}
+
+function balasan(state) {
+  const normal = normalisasiState(state);
+  return { ok: true, shared: true, revision: normal.revision, sidik: sidikState(normal), state: normal };
+}
+
+function simpanGabungan(masuk) {
+  let terakhir = null;
+  for (let percobaan = 0; percobaan < 5; percobaan += 1) {
+    const tersimpan = bacaState();
+    const gabungan = gabungState(tersimpan, masuk);
+    gabungan.revision = (Number(tersimpan.revision) || 0) + 1;
+    gabungan.updatedAt = new Date().toISOString();
+    tulisState(gabungan);
+    terakhir = bacaState();
+    if (Number(terakhir.revision) === Number(gabungan.revision) && jejakMasukAda(terakhir, masuk)) {
+      return terakhir;
+    }
+  }
+  return terakhir || bacaState();
 }
 
 function bacaBody(req) {
@@ -79,7 +103,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/state") {
     try {
       if (req.method === "GET") {
-        kirimJson(res, 200, { ok: true, shared: true, state: bacaState() });
+        kirimJson(res, 200, balasan(bacaState()));
         return;
       }
       if (req.method === "PUT") {
@@ -89,16 +113,7 @@ const server = http.createServer(async (req, res) => {
           kirimJson(res, 400, { ok: false, error: "Data tidak lengkap." });
           return;
         }
-        const tersimpan = {
-          version: 1,
-          updatedAt: new Date().toISOString(),
-          orang: state.orang,
-          sesi: state.sesi,
-          absenTersimpan: Boolean(state.absenTersimpan),
-          tanggalAbsen: state.tanggalAbsen || null,
-        };
-        tulisState(tersimpan);
-        kirimJson(res, 200, { ok: true, shared: true, state: tersimpan });
+        kirimJson(res, 200, balasan(simpanGabungan(state)));
         return;
       }
       kirimJson(res, 405, { ok: false, error: "Metode tidak didukung." });

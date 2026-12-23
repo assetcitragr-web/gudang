@@ -60,16 +60,43 @@
   let modeSimpan = "lokal";
   let sedangSimpan = false;
   let antreSimpan = false;
+  let sidikLokal = "";
+  let terakhirSinkron = null;
+  let statusSinkron = "awal";
+  let pernahBersama = false;
+  let perluKirimUlang = false;
+  let sedangTarik = false;
+  let adaPerubahanLokal = false;
 
   function keadaanAwal() {
     return {
       version: 1,
+      revision: 0,
       updatedAt: null,
+      resetAt: null,
+      deletedOrangIds: [],
+      deletedSesiIds: [],
       orang: AWAL_ORANG.map((o) => ({ ...o })),
       sesi: [],
       absenTersimpan: false,
       tanggalAbsen: null,
+      absenUpdatedAt: null,
     };
+  }
+
+  function stempel() {
+    return new Date().toISOString();
+  }
+
+  function jamWib(nilai) {
+    const dasar = nilai ? new Date(nilai) : new Date();
+    if (Number.isNaN(dasar.getTime())) return "";
+    const wib = new Date(dasar.getTime() + 7 * 60 * 60 * 1000);
+    return `${String(wib.getUTCHours()).padStart(2, "0")}.${String(wib.getUTCMinutes()).padStart(2, "0")}`;
+  }
+
+  function modeMandiri() {
+    return Boolean(window.UJI_COBA_MANDIRI || location.protocol === "file:");
   }
 
   function hariIni() {
@@ -223,6 +250,7 @@
           nama,
           tim,
           absen: Boolean(o.absen),
+          updatedAt: o.updatedAt || null,
         };
       })
       .filter(Boolean);
@@ -236,21 +264,74 @@
     const orang = Array.isArray(state.orang) ? rapikanOrang(state.orang) : keadaanAwal().orang;
     data = {
       version: 1,
+      revision: Number(state.revision) || 0,
       updatedAt: state.updatedAt || null,
+      resetAt: state.resetAt || null,
+      deletedOrangIds: Array.isArray(state.deletedOrangIds) ? state.deletedOrangIds : [],
+      deletedSesiIds: Array.isArray(state.deletedSesiIds) ? state.deletedSesiIds : [],
       orang,
       sesi: Array.isArray(state.sesi) ? state.sesi : [],
       absenTersimpan: Boolean(state.absenTersimpan),
       tanggalAbsen: state.tanggalAbsen || null,
+      absenUpdatedAt: state.absenUpdatedAt || null,
     };
     if (data.tanggalAbsen && data.tanggalAbsen !== hariIni()) {
       data.absenTersimpan = false;
     }
   }
 
+  function tangkapFokus() {
+    const el = document.activeElement;
+    if (!el || el === document.body || !el.getAttribute) return null;
+    return {
+      field: el.getAttribute("data-field"),
+      aksi: el.getAttribute("data-aksi"),
+      id: el.getAttribute("data-id"),
+      mulai: typeof el.selectionStart === "number" ? el.selectionStart : null,
+      akhir: typeof el.selectionEnd === "number" ? el.selectionEnd : null,
+      gulir: window.scrollY,
+    };
+  }
+
+  function pulihkanFokus(jejak) {
+    if (!jejak) return;
+    let el = null;
+    if (jejak.field) el = document.querySelector(`[data-field="${jejak.field}"]`);
+    else if (jejak.aksi && jejak.id) el = document.querySelector(`[data-aksi="${jejak.aksi}"][data-id="${CSS.escape(jejak.id)}"]`);
+    else if (jejak.aksi) el = document.querySelector(`[data-aksi="${jejak.aksi}"]`);
+    if (el && typeof el.focus === "function") {
+      el.focus();
+      if (jejak.mulai !== null && typeof el.setSelectionRange === "function") {
+        try {
+          el.setSelectionRange(jejak.mulai, jejak.akhir ?? jejak.mulai);
+        } catch {
+          /* sebagian input tidak mendukung pilihan teks */
+        }
+      }
+    }
+    if (typeof jejak.gulir === "number") window.scrollTo(0, jejak.gulir);
+  }
+
+  function teksStatusSinkron() {
+    if (modeMandiri()) return "Tersimpan di perangkat ini";
+    if (statusSinkron === "sambung") return "Menyambung ulang...";
+    if (statusSinkron === "live" && terakhirSinkron) return `Live · sinkron ${jamWib(terakhirSinkron)}`;
+    if (modeSimpan === "bersama") return "Live";
+    return "Menyambung ulang...";
+  }
+
+  function tandaiSinkronBerhasil() {
+    statusSinkron = "live";
+    terakhirSinkron = new Date().toISOString();
+    modeSimpan = "bersama";
+    pernahBersama = true;
+  }
+
   async function muatAwal() {
     const lokal = bacaLokal();
-    if (window.UJI_COBA_MANDIRI || location.protocol === "file:") {
+    if (modeMandiri()) {
       modeSimpan = "lokal";
+      statusSinkron = "lokal";
       if (lokal) pakaiData(lokal);
       ui.siap = true;
       gambar();
@@ -261,27 +342,48 @@
       if (res.ok) {
         const body = await res.json();
         if (body && body.ok && body.state) {
-          modeSimpan = "bersama";
           pakaiData(body.state);
+          sidikLokal = body.sidik || "";
           tulisLokal(data);
+          tandaiSinkronBerhasil();
           ui.siap = true;
           gambar();
           return;
         }
       }
     } catch {
-      /* pakai penyimpanan perangkat */
+      /* coba lagi lewat sinkron berkala */
     }
     modeSimpan = "lokal";
+    statusSinkron = "sambung";
     if (lokal) pakaiData(lokal);
     ui.siap = true;
     gambar();
   }
 
-  async function simpan() {
-    data.updatedAt = sekarangIso();
+  function terapkanServer(body) {
+    if (!body || !body.state) return false;
+    const sidikBaru = body.sidik || "";
+    const revisiBaru = Number(body.revision ?? body.state.revision) || 0;
+    const berubah = sidikBaru ? sidikBaru !== sidikLokal : revisiBaru !== (Number(data.revision) || 0);
+    if (!berubah) {
+      data.revision = revisiBaru;
+      return false;
+    }
+    pakaiData(body.state);
+    sidikLokal = sidikBaru;
     tulisLokal(data);
-    if (modeSimpan !== "bersama") return;
+    return true;
+  }
+
+  async function simpan() {
+    tulisLokal(data);
+    adaPerubahanLokal = true;
+    if (modeMandiri()) return;
+    if (modeSimpan !== "bersama" && !pernahBersama) {
+      perluKirimUlang = true;
+      return;
+    }
     if (sedangSimpan) {
       antreSimpan = true;
       return;
@@ -293,13 +395,19 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ state: salinanData() }),
       });
-      if (res.ok) {
-        const body = await res.json();
-        if (body && body.state && body.state.updatedAt) data.updatedAt = body.state.updatedAt;
-        tulisLokal(data);
-      }
+      if (!res.ok) throw new Error("gagal simpan");
+      const body = await res.json();
+      const berubah = terapkanServer(body);
+      tandaiSinkronBerhasil();
+      perluKirimUlang = false;
+      adaPerubahanLokal = false;
+      if (berubah) gambar();
+      else gambarStatusSaja();
     } catch {
-      /* data tetap ada di perangkat ini */
+      statusSinkron = "sambung";
+      modeSimpan = "lokal";
+      perluKirimUlang = true;
+      gambarStatusSaja();
     } finally {
       sedangSimpan = false;
       if (antreSimpan) {
@@ -310,26 +418,54 @@
   }
 
   async function tarikBersama() {
-    if (modeSimpan !== "bersama" || sedangSimpan) return;
-    const aktif = document.activeElement;
-    if (aktif && ["INPUT", "SELECT", "TEXTAREA"].includes(aktif.tagName)) return;
+    if (modeMandiri() || sedangTarik) return;
+    sedangTarik = true;
     try {
+      if (pernahBersama && (adaPerubahanLokal || perluKirimUlang) && !sedangSimpan) {
+        await simpan();
+        return;
+      }
+      if (pernahBersama && (adaPerubahanLokal || sedangSimpan)) return;
+      const sudahPernahBersama = pernahBersama;
+      const revisiSebelum = Number(data.revision) || 0;
       const res = await fetch("/api/state", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("gagal tarik");
       const body = await res.json();
-      if (!body || !body.state || !body.state.updatedAt) return;
-      if (data.updatedAt && body.state.updatedAt <= data.updatedAt) return;
-      pakaiData(body.state);
-      tulisLokal(data);
-      gambar();
+      if (!body || !body.ok || !body.state) throw new Error("data tidak lengkap");
+      if (sedangSimpan || (Number(data.revision) || 0) !== revisiSebelum) {
+        tandaiSinkronBerhasil();
+        gambarStatusSaja();
+        return;
+      }
+      const berubah = terapkanServer(body);
+      tandaiSinkronBerhasil();
+      if (!sudahPernahBersama) {
+        adaPerubahanLokal = false;
+        perluKirimUlang = false;
+      }
+      if (berubah) gambar();
+      else gambarStatusSaja();
     } catch {
-      /* biarkan data yang sedang tampil */
+      statusSinkron = "sambung";
+      if (!pernahBersama) modeSimpan = "lokal";
+      gambarStatusSaja();
+    } finally {
+      sedangTarik = false;
     }
   }
 
+  function gambarStatusSaja() {
+    const el = document.getElementById("status-sinkron");
+    if (!el) return;
+    el.textContent = teksStatusSinkron();
+    el.classList.toggle("sambung", statusSinkron === "sambung");
+  }
+
   function ubahAbsen(id, nilai) {
-    data.orang = data.orang.map((o) => (o.id === id ? { ...o, absen: nilai } : o));
+    const waktuUbah = stempel();
+    data.orang = data.orang.map((o) => (o.id === id ? { ...o, absen: nilai, updatedAt: waktuUbah } : o));
     data.absenTersimpan = false;
+    data.absenUpdatedAt = waktuUbah;
     simpan();
     gambar();
   }
@@ -355,7 +491,7 @@
     }
     data.orang = [
       ...data.orang,
-      { id: `orang-${Date.now()}`, nama, tim: posisi, absen: false },
+      { id: `orang-${Date.now()}`, nama, tim: posisi, absen: false, updatedAt: stempel() },
     ];
     ui.masterNama = "";
     ui.masterPesan = "";
@@ -367,6 +503,7 @@
   function simpanAbsensi() {
     data.absenTersimpan = true;
     data.tanggalAbsen = hariIni();
+    data.absenUpdatedAt = stempel();
     simpan();
     gambar();
   }
@@ -434,6 +571,7 @@
       isiPerPack: "",
       status: "berjalan",
       holds: [],
+      updatedAt: mulaiIso,
     };
     data.sesi = [baru, ...data.sesi];
     const pesan = `Mulai tercatat pukul ${baru.mulai} untuk ${nama}, NS ${nsBersih}. Waktu dihitung sejak klik Mulai, sebelum geser barang.`;
@@ -479,6 +617,7 @@
         ? {
             ...s,
             status: "hold",
+            updatedAt: jamIso,
             holds: [...s.holds, { mulaiIso: jamIso, selesaiIso: "", mulai: jam, selesai: "", alasan }],
           }
         : s
@@ -504,6 +643,7 @@
         ? {
             ...s,
             status: "berjalan",
+            updatedAt: jamIso,
             holds: s.holds.map((h, i) =>
               i === s.holds.length - 1 && !h.selesaiIso ? { ...h, selesaiIso: jamIso, selesai: jam } : h
             ),
@@ -619,6 +759,7 @@
           qtyReject: "",
           alasanLewat: lewatWaktu(ditutup, durasi) ? alasanLewat : "",
           status: "selesai",
+          updatedAt: selesaiIso,
         };
       }
       return {
@@ -631,6 +772,7 @@
         qty: String(angka(bagus) + angka(reject)),
         alasanLewat: lewatWaktu(ditutup, durasi) ? alasanLewat : "",
         status: "selesai",
+        updatedAt: selesaiIso,
       };
     });
     const lamaHold = target ? menitHold(target.holds, selesaiIso) : 0;
@@ -660,7 +802,10 @@
   }
 
   async function hapusData() {
+    const waktuReset = stempel();
     data = keadaanAwal();
+    data.resetAt = waktuReset;
+    data.orang = data.orang.map((o) => ({ ...o, updatedAt: waktuReset }));
     ui.konfirmasiHapus = false;
     ui.qcPesan = "";
     ui.pkPesan = "";
@@ -721,6 +866,7 @@
       return;
     }
     data.orang = data.orang.filter((o) => o.id !== orang.id);
+    data.deletedOrangIds = Array.from(new Set([...(data.deletedOrangIds || []), orang.id]));
     ui.masterPesan = "";
     ui.masterOk = `${orang.nama} dihapus dari master data. Riwayat sesi yang sudah selesai tetap ada di Dashboard Rekap.`;
     simpan();
@@ -1359,6 +1505,7 @@
 
   function gambar() {
     const akar = document.getElementById("app");
+    const jejak = tangkapFokus();
     if (!ui.siap) {
       akar.innerHTML = `<p class="muted">Memuat data uji coba...</p>`;
       return;
@@ -1366,7 +1513,13 @@
     const qcBerjalan = data.sesi.filter((s) => s.tim === "QC" && s.status !== "selesai").length;
     const pkBerjalan = data.sesi.filter((s) => s.tim === "Packing" && s.status !== "selesai").length;
     akar.innerHTML = `
-      <h1>Input QC dan Packing</h1>
+      <div class="judul-baris">
+        <h1>Input QC dan Packing</h1>
+        <div class="sinkron-bar">
+          <span id="status-sinkron" class="status-sinkron${statusSinkron === "sambung" ? " sambung" : ""}">${esc(teksStatusSinkron())}</span>
+          ${modeMandiri() ? "" : `<button type="button" class="btn-segar" data-aksi="segarkan">Segarkan</button>`}
+        </div>
+      </div>
       <p class="lead">Setiap pagi admin mencatat siapa yang absen. Sesi QC dan Packing dihitung dari klik Mulai sampai klik Selesai. Tombol Hold mewajibkan alasan, dan waktu selama hold tidak dihitung. Saat selesai, QC mengisi qty bagus dan qty reject, sedangkan Packing mengisi Packingnya berapa dan Isi per pack-nya berapa. Kalau sesi QC atau Packing lewat dari target waktu, alasan wajib diisi. Nama petugas awal masih contoh, dan Admin IN bisa menambah nama di master data.</p>
       <div class="callout info">
         <strong>Uji coba</strong>
@@ -1383,7 +1536,7 @@
       ${ui.tab === "packing" ? htmlSesi("Packing") : ""}
       ${ui.tab === "rekap" ? htmlRekap() : ""}
       <div class="kaki">
-        <span>${modeSimpan === "bersama" ? "Penyimpanan bersama aktif." : "Penyimpanan di perangkat ini."}</span>
+        <span>${modeMandiri() ? "Penyimpanan di perangkat ini." : teksStatusSinkron()}</span>
         <button data-aksi="minta-hapus">Hapus data uji coba</button>
       </div>
       ${ui.konfirmasiHapus ? `
@@ -1414,6 +1567,7 @@
         </div>`;
       })() : ""}
     `;
+    pulihkanFokus(jejak);
   }
 
   function onKlik(ev) {
@@ -1421,7 +1575,9 @@
     if (!tombol) return;
     const aksi = tombol.getAttribute("data-aksi");
     if (tombol.tagName === "INPUT" && tombol.type === "checkbox") return;
-    if (aksi === "tab") {
+    if (aksi === "segarkan") {
+      tarikBersama();
+    } else if (aksi === "tab") {
       ui.tab = tombol.getAttribute("data-nilai");
       sessionStorage.setItem("qc-packing-tab", ui.tab);
       gambar();
@@ -1508,5 +1664,12 @@
 
   gambar();
   muatAwal();
-  setInterval(tarikBersama, 4000);
+  if (!modeMandiri()) {
+    setInterval(tarikBersama, 2500);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") tarikBersama();
+    });
+    window.addEventListener("focus", () => tarikBersama());
+    window.addEventListener("online", () => tarikBersama());
+  }
 })();

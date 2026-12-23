@@ -1,0 +1,95 @@
+import { gabungState, jejakMasukAda, normalisasiState, sidikState } from "../lib/state-merge.js";
+
+function assert(kondisi, pesan) {
+  if (!kondisi) throw new Error(pesan);
+}
+
+const live = normalisasiState({
+  version: 1,
+  updatedAt: "2026-12-23T02:53:21.925Z",
+  orang: [
+    { id: "orang-a", nama: "Ilham", tim: "QC", absen: true },
+    { id: "orang-b", nama: "Romi", tim: "Packing", absen: true },
+  ],
+  sesi: [
+    { id: "QC-1", tim: "QC", status: "berjalan", holds: [], nama: "Ilham" },
+    { id: "Packing-1", tim: "Packing", status: "berjalan", holds: [], nama: "Romi" },
+  ],
+  absenTersimpan: true,
+  tanggalAbsen: "2026-12-23",
+});
+
+const dariA = normalisasiState({
+  ...live,
+  orang: [
+    ...live.orang,
+    { id: "orang-c", nama: "Sari", tim: "QC", absen: false, updatedAt: "2026-12-23T03:00:00.000Z" },
+  ],
+  sesi: [
+    ...live.sesi,
+    { id: "QC-2", tim: "QC", status: "berjalan", holds: [], nama: "Sari", updatedAt: "2026-12-23T03:00:01.000Z" },
+  ],
+});
+
+const dariB = normalisasiState({
+  ...live,
+  orang: live.orang.map((o) => (o.id === "orang-b" ? { ...o, absen: false, updatedAt: "2026-12-23T03:00:02.000Z" } : o)),
+  sesi: live.sesi.map((s) => (s.id === "Packing-1"
+    ? { ...s, status: "hold", updatedAt: "2026-12-23T03:00:03.000Z", holds: [{ alasan: "Istirahat" }] }
+    : s)),
+  absenTersimpan: false,
+  absenUpdatedAt: "2026-12-23T03:00:02.000Z",
+});
+
+const setelahA = gabungState(live, dariA);
+const setelahAB = gabungState(setelahA, dariB);
+
+assert(setelahAB.orang.some((o) => o.id === "orang-c"), "staf baru dari perangkat A harus tetap ada");
+assert(setelahAB.sesi.some((s) => s.id === "QC-2"), "sesi baru dari perangkat A harus tetap ada");
+assert(setelahAB.orang.find((o) => o.id === "orang-b").absen === false, "absensi terbaru dari perangkat B harus dipakai");
+assert(setelahAB.sesi.find((s) => s.id === "Packing-1").status === "hold", "hold dari perangkat B harus dipakai");
+assert(setelahAB.sesi.find((s) => s.id === "QC-1").status === "berjalan", "sesi lama yang tidak diubah harus tetap ada");
+assert(jejakMasukAda(setelahAB, dariA) && jejakMasukAda(setelahAB, dariB), "jejak kedua perangkat harus ada setelah gabung");
+
+const selesai = gabungState(setelahAB, {
+  ...setelahAB,
+  sesi: setelahAB.sesi.map((s) => (s.id === "QC-1"
+    ? { ...s, status: "selesai", updatedAt: "2026-12-23T03:01:00.000Z", qtyBagus: "10" }
+    : s)),
+});
+const staleHold = gabungState(selesai, {
+  ...live,
+  sesi: live.sesi.map((s) => (s.id === "QC-1"
+    ? { ...s, status: "hold", updatedAt: "2026-12-23T03:02:00.000Z", holds: [{ alasan: "Telat" }] }
+    : s)),
+});
+assert(staleHold.sesi.find((s) => s.id === "QC-1").status === "selesai", "sesi selesai tidak boleh mundur ke hold");
+
+const dihapus = gabungState(setelahAB, {
+  ...setelahAB,
+  orang: setelahAB.orang.filter((o) => o.id !== "orang-c"),
+  deletedOrangIds: ["orang-c"],
+});
+assert(!dihapus.orang.some((o) => o.id === "orang-c"), "penghapusan staf harus dihormati");
+const staleTambah = gabungState(dihapus, dariA);
+assert(!staleTambah.orang.some((o) => o.id === "orang-c"), "staf yang sudah dihapus tidak boleh muncul lagi dari klien lama");
+
+const reset = gabungState(dihapus, {
+  version: 1,
+  resetAt: "2026-12-23T04:00:00.000Z",
+  orang: [{ id: "contoh-qc-1", nama: "Petugas QC 1 (Contoh)", tim: "QC", absen: false, updatedAt: "2026-12-23T04:00:00.000Z" }],
+  sesi: [],
+  deletedOrangIds: [],
+  deletedSesiIds: [],
+});
+assert(reset.orang.length === 1 && reset.orang[0].id === "contoh-qc-1", "reset harus mengganti daftar staf");
+assert(reset.sesi.length === 0, "reset harus mengosongkan sesi");
+const setelahResetStale = gabungState(reset, live);
+assert(setelahResetStale.orang.length === 1, "klien lama tidak boleh menghidupkan staf sebelum reset");
+assert(setelahResetStale.sesi.length === 0, "klien lama tidak boleh menghidupkan sesi sebelum reset");
+
+const sidik1 = sidikState(live);
+const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });
+assert(sidik1 === sidik2, "sidik tidak boleh bergantung pada revision atau jam server");
+
+console.log("test-merge ok");

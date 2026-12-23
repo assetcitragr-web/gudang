@@ -1,4 +1,5 @@
 import { get, put } from "@vercel/blob";
+import { gabungState, jejakMasukAda, normalisasiState, sidikState } from "../lib/state-merge.js";
 
 const PATHNAME = "qc-packing-uji-coba/state.json";
 
@@ -12,14 +13,14 @@ const AWAL_ORANG = [
 ];
 
 function keadaanAwal() {
-  return {
+  return normalisasiState({
     version: 1,
     updatedAt: null,
     orang: AWAL_ORANG,
     sesi: [],
     absenTersimpan: false,
     tanggalAbsen: null,
-  };
+  });
 }
 
 function tokenAda() {
@@ -33,7 +34,7 @@ async function bacaState() {
     const teks = await new Response(hasil.stream).text();
     const data = JSON.parse(teks);
     if (!data || !Array.isArray(data.orang) || !Array.isArray(data.sesi)) return keadaanAwal();
-    return data;
+    return normalisasiState(data);
   } catch (err) {
     const pesan = String(err && err.message ? err.message : err);
     if (/not found|BlobNotFoundError|404/i.test(pesan)) return keadaanAwal();
@@ -47,7 +48,7 @@ async function tulisState(state) {
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
-    cacheControlMaxAge: 60,
+    cacheControlMaxAge: 0,
   });
 }
 
@@ -58,12 +59,33 @@ function kirim(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function balasan(state) {
+  const normal = normalisasiState(state);
+  return { ok: true, shared: true, revision: normal.revision, sidik: sidikState(normal), state: normal };
+}
+
 async function bacaBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const teks = Buffer.concat(chunks).join("utf8");
   return teks ? JSON.parse(teks) : {};
+}
+
+async function simpanGabungan(masuk) {
+  let terakhir = null;
+  for (let percobaan = 0; percobaan < 5; percobaan += 1) {
+    const tersimpan = await bacaState();
+    const gabungan = gabungState(tersimpan, masuk);
+    gabungan.revision = (Number(tersimpan.revision) || 0) + 1;
+    gabungan.updatedAt = new Date().toISOString();
+    await tulisState(gabungan);
+    terakhir = await bacaState();
+    if (Number(terakhir.revision) === Number(gabungan.revision) && jejakMasukAda(terakhir, masuk)) {
+      return terakhir;
+    }
+  }
+  return terakhir || (await bacaState());
 }
 
 export default async function handler(req, res) {
@@ -81,7 +103,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       const state = await bacaState();
-      kirim(res, 200, { ok: true, shared: true, state });
+      kirim(res, 200, balasan(state));
       return;
     }
 
@@ -92,16 +114,8 @@ export default async function handler(req, res) {
         kirim(res, 400, { ok: false, error: "Data tidak lengkap." });
         return;
       }
-      const tersimpan = {
-        version: 1,
-        updatedAt: new Date().toISOString(),
-        orang: state.orang,
-        sesi: state.sesi,
-        absenTersimpan: Boolean(state.absenTersimpan),
-        tanggalAbsen: state.tanggalAbsen || null,
-      };
-      await tulisState(tersimpan);
-      kirim(res, 200, { ok: true, shared: true, state: tersimpan });
+      const tersimpan = await simpanGabungan(state);
+      kirim(res, 200, balasan(tersimpan));
       return;
     }
 
