@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!app.js
+!styles.css
+!uji-coba-qc-packing.html
+!lib/
+!server.mjs
+**/.env*
+**/*.pem
+**/*.key

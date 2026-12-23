@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { gabungState, normalisasiState, sidikState } from "./lib/state-merge.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+if (process.env.VPS_ENV_FILE) process.loadEnvFile(process.env.VPS_ENV_FILE);
 const PORT = Number(process.env.PORT || 4173);
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL wajib diisi untuk Gudang.");
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000 });
@@ -43,6 +44,12 @@ await pool.query(`CREATE TABLE IF NOT EXISTS qc_packing_state (
   id smallint PRIMARY KEY CHECK (id = 1),
   state jsonb NOT NULL CHECK (jsonb_typeof(state) = 'object')
 )`);
+
+if (process.argv[2] === "--migrate") {
+  await pool.end();
+  console.log("Skema QC dan Packing siap.");
+  process.exit(0);
+}
 
 if (process.argv[2] === "--import") {
   const source = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -113,6 +120,16 @@ function bacaBody(req) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
+
+  if (url.pathname === "/api/health") {
+    try {
+      await pool.query("SELECT 1 FROM qc_packing_state LIMIT 1");
+      kirimJson(res, 200, { ok: true, app: "gudang" });
+    } catch {
+      kirimJson(res, 503, { ok: false, app: "gudang" });
+    }
+    return;
+  }
 
   if (url.pathname === "/api/state") {
     try {

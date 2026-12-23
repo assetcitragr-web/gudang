@@ -25,7 +25,7 @@ Buka `http://127.0.0.1:4173`.
 
 Server Node menyimpan data dalam tabel PostgreSQL `qc_packing_state` (JSONB). Impor menerima state langsung atau JSON hasil GET `/api/state`. Jika tabel sudah berisi data, impor ditolak. Tanpa impor, server menyiapkan petugas contoh saat pertama berjalan. Endpoint Vercel lama masih memakai Blob dan tidak tersinkron dengan VPS.
 
-Untuk iframe dan deployment VPS lihat `website-sistem/deploy/gudang/README.md` di Sistem Printhink.
+Lihat [panduan deploy VPS](deploy/README.md) untuk rilis Docker dari branch `live` dan konfigurasi iframe Sistem Printhink.
 
 Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam beberapa detik. Status di atas halaman menunjukkan apakah data sedang tersambung, misalnya `Live · sinkron 10.12`. Tombol `Segarkan` mengambil data terbaru secara manual.
 

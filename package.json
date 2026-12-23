@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.mjs",
+    "migrate": "node --env-file-if-exists=.env.local server.mjs --migrate",
     "import:state": "node --env-file-if-exists=.env.local server.mjs --import",
     "build:standalone": "node scripts/build-standalone.mjs"
   },
