@@ -274,6 +274,14 @@ table.ns-rekap { min-width: 1180px; }
   margin: 12px 0 8px;
   font-weight: 650;
 }
+
+.insheet-baris {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+  text-align: right;
+}
 th, td {
   border-bottom: 1px solid var(--line);
   padding: 10px 8px;

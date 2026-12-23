@@ -1669,7 +1669,7 @@
                     <td class="angka">${r.adaQc ? `${formatAngka(r.qcReject)} pcs` : "-"}</td>
                     <td class="angka">${r.adaPk ? `${formatAngka(r.pkPack)} pack` : "-"}</td>
                     <td class="angka">${r.adaPk ? isiTampil(r.pkIsi, r.pkIsiCampur) : "-"}</td>
-                    <td class="angka">${r.adaPk ? `${formatAngka(r.pkQty)} pcs` : "-"}</td>
+                    <td class="angka">${r.adaPk ? `${formatAngka(r.pkQty)} pcs` : "-"}${r.adaPk ? `<div class="insheet-baris">${esc(teksInsheetNs(r.sesi))}</div>` : ""}</td>
                     <td class="bungkus">${esc(teksInsheetNs(r.sesi))}</td>
                   </tr>
                 `;
@@ -1685,7 +1685,7 @@
                     <td class="angka">${d.tim === "QC" ? (d.selesai > 0 ? `${formatAngka(d.reject)} pcs` : "Belum selesai") : "-"}</td>
                     <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? `${formatAngka(d.pack)} pack` : "Belum selesai") : "-"}</td>
                     <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? isiTampil(d.isi, d.isiCampur) : "Belum selesai") : "-"}</td>
-                    <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? `${formatAngka(d.qty)} pcs` : "Belum selesai") : "-"}</td>
+                    <td class="angka">${d.tim === "Packing" ? (d.selesai > 0 ? `${formatAngka(d.qty)} pcs` : "Belum selesai") : "-"}${d.tim === "Packing" && d.selesai > 0 ? `<div class="insheet-baris">${esc(d.sesi.filter((s) => s.status === "selesai").map((s) => teksInsheet(s)).join("; "))}</div>` : ""}</td>
                     <td class="bungkus">${d.tim === "Packing" ? esc(d.sesi.filter((s) => s.status === "selesai").map((s) => teksInsheet(s)).join("; ") || "Belum selesai") : "-"}</td>
                   </tr>
                 `);
