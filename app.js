@@ -18,6 +18,8 @@
     tab: sessionStorage.getItem("qc-packing-tab") || "absen",
     filterTim: "Semua",
     nsDibuka: "",
+    rekapSemua: sessionStorage.getItem("qc-packing-rekap-semua") === "1",
+    rekapTanggal: sessionStorage.getItem("qc-packing-rekap-tanggal") || "",
     qcMode: "sendiri",
     pkMode: "sendiri",
     qcTim: ["Petugas QC 1 (Contoh)", "Petugas QC 2 (Contoh)"],
@@ -99,11 +101,85 @@
     return Boolean(window.UJI_COBA_MANDIRI || location.protocol === "file:");
   }
 
+  const HARI_PANJANG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const HARI_PENDEK = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+  function bagianWib(nilai) {
+    const d = nilai ? new Date(nilai) : new Date();
+    if (Number.isNaN(d.getTime())) return null;
+    const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+    return {
+      tahun: wib.getUTCFullYear(),
+      bulan: wib.getUTCMonth() + 1,
+      tanggal: wib.getUTCDate(),
+      hari: wib.getUTCDay(),
+      jam: wib.getUTCHours(),
+      menit: wib.getUTCMinutes(),
+    };
+  }
+
+  function tanggalWib(nilai) {
+    const bagian = bagianWib(nilai || undefined);
+    if (!bagian) return "";
+    return `${bagian.tahun}-${String(bagian.bulan).padStart(2, "0")}-${String(bagian.tanggal).padStart(2, "0")}`;
+  }
+
   function hariIni() {
-    const d = new Date();
-    const b = String(d.getMonth() + 1).padStart(2, "0");
-    const t = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${b}-${t}`;
+    return tanggalWib();
+  }
+
+  function tanggalDipilih() {
+    return ui.rekapTanggal || hariIni();
+  }
+
+  function geserTanggal(ymd, langkah) {
+    const [tahun, bulan, tanggal] = String(ymd || hariIni()).split("-").map(Number);
+    const d = new Date(Date.UTC(tahun, bulan - 1, tanggal + langkah));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  }
+
+  function teksTanggal(ymd, pendek) {
+    const [tahun, bulan, tanggal] = String(ymd || "").split("-").map(Number);
+    if (!tahun || !bulan || !tanggal) return "";
+    const hari = new Date(Date.UTC(tahun, bulan - 1, tanggal)).getUTCDay();
+    const namaHari = pendek ? HARI_PENDEK[hari] : HARI_PANJANG[hari];
+    return `${namaHari}, ${tanggal} ${BULAN_PENDEK[bulan - 1]} ${tahun}`;
+  }
+
+  function teksTanggalPendek(ymd) {
+    const [tahun, bulan, tanggal] = String(ymd || "").split("-").map(Number);
+    if (!tahun || !bulan || !tanggal) return "";
+    const hari = new Date(Date.UTC(tahun, bulan - 1, tanggal)).getUTCDay();
+    return `${HARI_PENDEK[hari]}, ${tanggal} ${BULAN_PENDEK[bulan - 1]}`;
+  }
+
+  function tanggalSesi(sesi) {
+    return tanggalWib(sesi && sesi.mulaiIso) || tanggalWib(sesi && sesi.selesaiIso) || "";
+  }
+
+  function jamSesi(sesi) {
+    return jamWib(sesi && sesi.mulaiIso) || (sesi && sesi.mulai) || "";
+  }
+
+  function teksMulaiAktif(sesi) {
+    const hari = tanggalSesi(sesi);
+    const jam = jamSesi(sesi);
+    if (hari && hari !== hariIni()) return `${teksTanggalPendek(hari)} · ${jam}`;
+    return jam;
+  }
+
+  function simpanPilihanHari() {
+    sessionStorage.setItem("qc-packing-rekap-semua", ui.rekapSemua ? "1" : "0");
+    sessionStorage.setItem("qc-packing-rekap-tanggal", tanggalDipilih());
+  }
+
+  function pilihHariRekap(ymd) {
+    ui.rekapSemua = false;
+    ui.rekapTanggal = ymd || hariIni();
+    ui.nsDibuka = "";
+    simpanPilihanHari();
+    gambar();
   }
 
   function sekarangIso() {
@@ -889,7 +965,7 @@
     return orangUntukRekap()
       .filter((o) => !o.absen)
       .map((o) => {
-        const milik = data.sesi.filter((s) => s.tim === o.tim && anggotaSesi(s).includes(o.nama));
+        const milik = sesiHariDipilih().filter((s) => s.tim === o.tim && anggotaSesi(s).includes(o.nama));
         const selesai = milik.filter((s) => s.status === "selesai");
         const bagian = (s) => anggotaSesi(s).length;
         const menit = selesai.reduce((jumlah, s) => jumlah + (s.durasiMenit ?? 0), 0);
@@ -921,8 +997,31 @@
       });
   }
 
+  function sesiHariDipilih() {
+    if (ui.rekapSemua) return data.sesi;
+    const hari = tanggalDipilih();
+    return data.sesi.filter((s) => tanggalSesi(s) === hari);
+  }
+
   function sesiTampil() {
-    return data.sesi.filter((s) => ui.filterTim === "Semua" || s.tim === ui.filterTim);
+    return sesiHariDipilih().filter((s) => ui.filterTim === "Semua" || s.tim === ui.filterTim);
+  }
+
+  function daftarTanggalSesi() {
+    const hitung = new Map();
+    data.sesi.forEach((s) => {
+      const hari = tanggalSesi(s);
+      if (!hari) return;
+      hitung.set(hari, (hitung.get(hari) || 0) + 1);
+    });
+    return Array.from(hitung.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }
+
+  function teksHariSesi(daftar) {
+    return Array.from(new Set((daftar || []).map((s) => tanggalSesi(s)).filter(Boolean)))
+      .sort()
+      .map((hari) => teksTanggal(hari, true))
+      .join(", ");
   }
 
   function rekapNs() {
@@ -939,7 +1038,9 @@
         pkIsiCampur: false,
         adaQc: false,
         adaPk: false,
+        sesi: [],
       };
+      ada.sesi.push(s);
       anggotaSesi(s).forEach((n) => ada.petugas.add(n));
       if (s.tim === "QC") ada.adaQc = true;
       else ada.adaPk = true;
@@ -981,7 +1082,9 @@
           selesai: 0,
           berjalan: 0,
           bersama: false,
+          sesi: [],
         };
+        ada.sesi.push(s);
         if (pembagi > 1) ada.bersama = true;
         ada.hold += holdSelesai(s);
         if (s.status === "selesai") {
@@ -1215,7 +1318,7 @@
                   <tr>
                     <td>${esc(kerjaBersama(s) ? `${s.nama} (kerja bersama)` : s.nama)}</td>
                     <td>${esc(s.ns)}</td>
-                    <td>${esc(s.mulai)}</td>
+                    <td>${esc(teksMulaiAktif(s))}</td>
                     <td>${s.status === "hold" ? `<span class="pill hold">Hold, waktu berhenti</span>` : `<span class="pill jalan">Berjalan</span>`}</td>
                     <td>${esc(alasanHold(s))}</td>
                     <td>
@@ -1248,7 +1351,55 @@
     `).join("");
   }
 
+  function htmlKontrolRekap() {
+    const hariAktif = tanggalDipilih();
+    const hariIniYmd = hariIni();
+    const kemarin = geserTanggal(hariIniYmd, -1);
+    const judulHari = ui.rekapSemua ? "Semua hari" : teksTanggal(hariAktif, false);
+    const chips = daftarTanggalSesi();
+    return `
+      <section class="bagian">
+        <div class="kepala-bagian">
+          <div>
+            <h2>Dashboard Rekap</h2>
+            <p class="judul-hari" id="judul-hari-rekap">${esc(judulHari)}</p>
+            <p class="caption">Pilih hari untuk melihat input pada tanggal itu. Semua angka, notice, rekap per orang, dan rekap per No NS mengikuti hari yang dipilih.</p>
+          </div>
+          <div class="seg kotak">
+            <button class="${ui.filterTim === "Semua" ? "aktif" : ""}" data-aksi="filter" data-nilai="Semua">Semua</button>
+            <button class="${ui.filterTim === "QC" ? "aktif" : ""}" data-aksi="filter" data-nilai="QC">QC</button>
+            <button class="${ui.filterTim === "Packing" ? "aktif" : ""}" data-aksi="filter" data-nilai="Packing">Packing</button>
+          </div>
+        </div>
+        <div class="kontrol-hari">
+          <div class="seg kotak">
+            <button class="${!ui.rekapSemua && hariAktif === hariIniYmd ? "aktif" : ""}" data-aksi="rekap-hari-ini">Hari ini</button>
+            <button class="${!ui.rekapSemua && hariAktif === kemarin ? "aktif" : ""}" data-aksi="rekap-kemarin">Kemarin</button>
+            <button class="${ui.rekapSemua ? "aktif" : ""}" data-aksi="rekap-semua">Semua hari</button>
+          </div>
+          <div class="pilih-tanggal">
+            <button type="button" class="btn diam kecil" data-aksi="rekap-mundur" aria-label="Hari sebelumnya">‹</button>
+            <input type="date" data-field="rekapTanggal" value="${esc(hariAktif)}" aria-label="Pilih tanggal rekap">
+            <button type="button" class="btn diam kecil" data-aksi="rekap-maju" aria-label="Hari berikutnya">›</button>
+          </div>
+        </div>
+        ${chips.length ? `
+          <div class="chip-hari">
+            ${chips.map(([hari, jumlah]) => `
+              <button type="button" class="chip-tanggal${!ui.rekapSemua && hariAktif === hari ? " aktif" : ""}" data-aksi="rekap-pilih" data-nilai="${esc(hari)}">${esc(teksTanggal(hari, true))} · ${jumlah}</button>
+            `).join("")}
+          </div>
+        ` : ""}
+      </section>
+    `;
+  }
+
   function htmlRekap() {
+    const kontrol = htmlKontrolRekap();
+    const judulHari = ui.rekapSemua ? "Semua hari" : teksTanggal(tanggalDipilih(), false);
+    if (!ui.rekapSemua && sesiHariDipilih().length === 0) {
+      return `${kontrol}<section class="bagian"><p class="kosong">Belum ada data QC atau Packing pada ${esc(judulHari)}.</p></section>`;
+    }
     const orangRekap = rekapOrang().filter((r) => ui.filterTim === "Semua" || r.tim === ui.filterTim);
     const daftarSesi = sesiTampil();
     const selesai = daftarSesi.filter((s) => s.status === "selesai");
@@ -1268,16 +1419,12 @@
     const absenHariIni = data.orang.filter((o) => o.absen && (ui.filterTim === "Semua" || o.tim === ui.filterTim));
 
     return `
+      ${kontrol}
       <section class="bagian">
         <div class="kepala-bagian">
           <div>
-            <h2>Dashboard Rekap Hari Ini</h2>
-            <p class="caption">Ringkasan dari absensi pagi dan semua input, termasuk yang sudah selesai dan alasan hold. Pilih tim untuk melihat QC atau Packing saja.</p>
-          </div>
-          <div class="seg kotak">
-            <button class="${ui.filterTim === "Semua" ? "aktif" : ""}" data-aksi="filter" data-nilai="Semua">Semua</button>
-            <button class="${ui.filterTim === "QC" ? "aktif" : ""}" data-aksi="filter" data-nilai="QC">QC</button>
-            <button class="${ui.filterTim === "Packing" ? "aktif" : ""}" data-aksi="filter" data-nilai="Packing">Packing</button>
+            <h2>Ringkasan ${esc(judulHari)}</h2>
+            <p class="caption">Ringkasan input pada hari yang dipilih, termasuk yang sudah selesai dan alasan hold. Kehadiran di bawah adalah catatan absensi yang sedang berlaku.</p>
           </div>
         </div>
         <p>Durasi kerja dihitung dari klik Mulai sampai klik Selesai, lalu dikurangi waktu hold. Qty QC adalah qty bagus ditambah qty reject. Qty Packing adalah Packingnya × isi per pack.</p>
@@ -1354,17 +1501,18 @@
           <table class="ns-rekap">
             <thead>
               <tr>
-                <th>No NS</th><th>Petugas</th>
+                <th>No NS</th><th>Hari</th><th>Petugas</th>
                 <th class="angka">QC Qty Bagus</th><th class="angka">QC Qty Reject</th>
                 <th class="angka">Packingnya</th><th class="angka">Isi per Pack</th><th class="angka">Packing Qty</th>
               </tr>
             </thead>
             <tbody>
-              ${nsRows.length === 0 ? `<tr><td colspan="7">Belum ada No NS.</td></tr>` : nsRows.flatMap((r) => {
+              ${nsRows.length === 0 ? `<tr><td colspan="8">Belum ada No NS.</td></tr>` : nsRows.flatMap((r) => {
                 const terbuka = ui.nsDibuka === r.ns;
                 const utama = `
                   <tr>
                     <td><button class="ns-btn" data-aksi="buka-ns" data-ns="${esc(r.ns)}">${terbuka ? "▾" : "▸"} ${esc(r.ns)}</button></td>
+                    <td>${esc(teksHariSesi(r.sesi) || "-")}</td>
                     <td>${esc(Array.from(r.petugas).join(", "))}</td>
                     <td class="angka">${r.adaQc ? `${formatAngka(r.qcBagus)} pcs` : "-"}</td>
                     <td class="angka">${r.adaQc ? `${formatAngka(r.qcReject)} pcs` : "-"}</td>
@@ -1377,6 +1525,7 @@
                 const rinci = detail.filter((d) => d.ns === r.ns).map((d) => `
                   <tr class="detail">
                     <td>${d.bersama ? "Detail, dibagi rata" : "Detail"}</td>
+                    <td>${esc(teksHariSesi(d.sesi) || "-")}</td>
                     <td>${esc(d.nama)} (${esc(d.tim)}${d.bersama ? ", kerja bersama" : ""})</td>
                     <td class="angka">${d.tim === "QC" ? (d.selesai > 0 ? `${formatAngka(d.bagus)} pcs` : "Belum selesai") : "-"}</td>
                     <td class="angka">${d.tim === "QC" ? (d.selesai > 0 ? `${formatAngka(d.reject)} pcs` : "Belum selesai") : "-"}</td>
@@ -1398,15 +1547,16 @@
           <table>
             <thead>
               <tr>
-                <th>Tim</th><th>Nama</th><th>No NS</th><th>Kanban</th><th class="angka">Qty Awal</th>
+                <th>Hari</th><th>Tim</th><th>Nama</th><th>No NS</th><th>Kanban</th><th class="angka">Qty Awal</th>
                 <th>Mulai</th><th>Selesai</th><th class="angka">Durasi Kerja</th><th class="angka">Target Waktu</th>
                 <th class="angka">Waktu Hold</th><th class="bungkus">Alasan Hold</th><th class="bungkus">Alasan Lewat Waktu</th><th class="angka">Qty Bagus</th><th class="angka">Qty Reject</th>
                 <th class="angka">Packingnya</th><th class="angka">Isi per Pack</th><th class="angka">Qty Hasil</th><th>Status</th>
               </tr>
             </thead>
             <tbody>
-              ${daftarSesi.length === 0 ? `<tr><td colspan="18">Belum ada input.</td></tr>` : daftarSesi.map((s) => `
+              ${daftarSesi.length === 0 ? `<tr><td colspan="19">Belum ada input.</td></tr>` : daftarSesi.map((s) => `
                 <tr>
+                  <td>${esc(teksTanggal(tanggalSesi(s), true) || "-")}</td>
                   <td>${esc(s.tim)}</td>
                   <td>${esc(kerjaBersama(s) ? `${s.nama} (kerja bersama)` : s.nama)}</td>
                   <td>${esc(s.ns)}</td>
@@ -1454,13 +1604,14 @@
             <table>
               <thead>
                 <tr>
-                  <th>No NS</th><th>Tim</th><th>Petugas</th><th>Kanban</th><th>Qty Awal</th><th>Qty Hasil</th>
+                  <th>Hari</th><th>No NS</th><th>Tim</th><th>Petugas</th><th>Kanban</th><th>Qty Awal</th><th>Qty Hasil</th>
                   <th>Notice Qty</th><th>Target Waktu</th><th>Durasi Kerja</th><th>Notice Waktu</th><th class="bungkus">Alasan Lewat Waktu</th>
                 </tr>
               </thead>
               <tbody>
                 ${notice.map((s) => `
                   <tr>
+                    <td>${esc(teksTanggal(tanggalSesi(s), true) || "-")}</td>
                     <td>${esc(s.ns)}</td>
                     <td>${esc(s.tim)}</td>
                     <td>${esc(s.nama)}</td>
@@ -1616,6 +1767,21 @@
     } else if (aksi === "filter") {
       ui.filterTim = tombol.getAttribute("data-nilai");
       gambar();
+    } else if (aksi === "rekap-hari-ini") {
+      pilihHariRekap(hariIni());
+    } else if (aksi === "rekap-kemarin") {
+      pilihHariRekap(geserTanggal(hariIni(), -1));
+    } else if (aksi === "rekap-semua") {
+      ui.rekapSemua = true;
+      ui.nsDibuka = "";
+      simpanPilihanHari();
+      gambar();
+    } else if (aksi === "rekap-mundur") {
+      pilihHariRekap(geserTanggal(tanggalDipilih(), -1));
+    } else if (aksi === "rekap-maju") {
+      pilihHariRekap(geserTanggal(tanggalDipilih(), 1));
+    } else if (aksi === "rekap-pilih") {
+      pilihHariRekap(tombol.getAttribute("data-nilai"));
     } else if (aksi === "buka-ns") {
       const ns = tombol.getAttribute("data-ns");
       ui.nsDibuka = ui.nsDibuka === ns ? "" : ns;
@@ -1650,6 +1816,10 @@
       return;
     }
     const field = el.getAttribute("data-field");
+    if (field === "rekapTanggal") {
+      if (el.value) pilihHariRekap(el.value);
+      return;
+    }
     if (field) ui[field] = el.value;
   }
 

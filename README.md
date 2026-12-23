@@ -17,6 +17,8 @@ Versi lokal menyimpan data di folder `.data` pada komputer yang menjalankan apli
 
 Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam beberapa detik. Status di atas halaman menunjukkan apakah data sedang tersambung, misalnya `Live · sinkron 10.12`. Tombol `Segarkan` mengambil data terbaru secara manual.
 
+Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, dan `Semua hari`, serta pemilih tanggal, dipakai untuk melihat pekerjaan pada hari tertentu. Setiap baris rekap menampilkan hari dan tanggal sesi itu dikerjakan.
+
 ## Berkas tablet
 
 `uji-coba-qc-packing.html` bisa dibuka langsung di browser. Berkas itu menyimpan data di perangkat yang membukanya.
