@@ -626,10 +626,10 @@
       return;
     }
     const sibuk = anggota.filter((n) =>
-      data.sesi.some((s) => s.tim === tim && anggotaSesi(s).includes(n) && (s.status === "berjalan" || s.status === "hold"))
+      data.sesi.some((s) => s.tim === tim && anggotaSesi(s).includes(n) && s.status === "berjalan")
     );
     if (sibuk.length > 0) {
-      setPesan(`${sibuk.join(", ")} masih punya sesi yang belum diklik Selesai. Selesaikan sesi itu dulu, baru mulai input berikutnya.`);
+      setPesan(`${sibuk.join(", ")} masih punya sesi yang sedang berjalan. Selesaikan atau Hold sesi itu dulu, baru mulai barang lain.`);
       gambar();
       return;
     }
@@ -723,6 +723,19 @@
     const jamIso = sekarangIso();
     const jam = jamDariIso(jamIso);
     const target = data.sesi.find((s) => s.id === id);
+    if (!target) return;
+    const sesiJalan = data.sesi.filter((s) =>
+      s.id !== id && s.tim === target.tim && s.status === "berjalan" && anggotaSesi(target).some((n) => anggotaSesi(s).includes(n))
+    );
+    if (sesiJalan.length > 0) {
+      const sibuk = anggotaSesi(target).filter((n) => sesiJalan.some((s) => anggotaSesi(s).includes(n)));
+      const nsJalan = Array.from(new Set(sesiJalan.map((s) => s.ns))).join(", ");
+      const pesan = `${sibuk.join(", ")} sedang mengerjakan NS ${nsJalan}. Selesaikan atau Hold sesi yang sedang berjalan dulu sebelum melanjutkan sesi ini.`;
+      if (target.tim === "QC") ui.qcPesan = pesan;
+      else ui.pkPesan = pesan;
+      gambar();
+      return;
+    }
     data.sesi = data.sesi.map((s) =>
       s.id === id
         ? {
@@ -1315,7 +1328,7 @@
       ${selesaiHtml}
       <section class="bagian">
         <h2>Sesi ${tim} yang Belum Selesai</h2>
-        <p class="caption">Sesi yang sedang berjalan dan yang sedang di-hold tetap tampil di sini. Setelah diklik Selesai dan qty disimpan, barisnya hilang dari daftar ini dan pindah ke Dashboard Rekap.</p>
+        <p class="caption">Sesi yang sedang berjalan dan yang sedang di-hold tetap tampil di sini. Kalau sesi di-hold, petugas bisa mulai barang lain. Sesi hold baru bisa dilanjutkan setelah sesi yang sedang berjalan diselesaikan atau di-hold. Setelah diklik Selesai dan qty disimpan, barisnya hilang dari daftar ini dan pindah ke Dashboard Rekap.</p>
         ${berjalan.length === 0 ? `<p class="kosong">Tidak ada sesi ${tim} yang belum selesai.</p>` : `
           <div class="table-wrap">
             <table>

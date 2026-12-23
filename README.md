@@ -21,6 +21,8 @@ Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kema
 
 Target waktu QC dan Packing dihitung dari qty. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Packing qty 1.000 untuk 1 orang = 20 menit, untuk 2 orang = 10 menit. QC Hijau qty 1.000 untuk 1 orang = 30 menit, untuk 2 orang = 15 menit.
 
+Kalau sesi sedang Hold, petugas bisa mulai barang lain. Sesi Hold baru bisa dilanjutkan setelah sesi yang sedang berjalan diselesaikan atau di-Hold, supaya satu orang tidak punya dua timer berjalan bersamaan.
+
 ## Berkas tablet
 
 `uji-coba-qc-packing.html` bisa dibuka langsung di browser. Berkas itu menyimpan data di perangkat yang membukanya.
