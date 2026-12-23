@@ -19,6 +19,8 @@ Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam bebera
 
 Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, dan `Semua hari`, serta pemilih tanggal, dipakai untuk melihat pekerjaan pada hari tertentu. Setiap baris rekap menampilkan hari dan tanggal sesi itu dikerjakan.
 
+Target waktu QC dan Packing dihitung dari qty. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Packing qty 1.000 untuk 1 orang = 20 menit, untuk 2 orang = 10 menit. QC Hijau qty 1.000 untuk 1 orang = 30 menit, untuk 2 orang = 15 menit.
+
 ## Berkas tablet
 
 `uji-coba-qc-packing.html` bisa dibuka langsung di browser. Berkas itu menyimpan data di perangkat yang membukanya.

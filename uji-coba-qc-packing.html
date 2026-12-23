@@ -675,14 +675,23 @@ tr.detail td { background: #fafafa; color: #333; }
     return DATA_KANBAN.find((k) => k.warna === kanban)?.target ?? 0;
   }
 
+  function jumlahOrangSesi(s) {
+    return Math.max(1, anggotaSesi(s).length);
+  }
+
   function targetWaktu(s) {
-    if (s.tim === "Packing") return (20 * angka(s.qtyAwal)) / 1000;
-    return (targetPerSeribu(s.kanban) * angka(s.qtyAwal)) / 1000;
+    const jumlahOrang = jumlahOrangSesi(s);
+    if (s.tim === "Packing") return ((20 * angka(s.qtyAwal)) / 1000) / jumlahOrang;
+    return ((targetPerSeribu(s.kanban) * angka(s.qtyAwal)) / 1000) / jumlahOrang;
   }
 
   function teksDasarTarget(s) {
-    if (s.tim === "Packing") return `untuk qty ${formatAngka(angka(s.qtyAwal))}`;
-    return `untuk kanban ${s.kanban}`;
+    const jumlahOrang = jumlahOrangSesi(s);
+    const dasar = s.tim === "Packing"
+      ? `untuk qty ${formatAngka(angka(s.qtyAwal))}`
+      : `untuk kanban ${s.kanban}`;
+    if (jumlahOrang > 1) return `${dasar}, dibagi ${jumlahOrang} orang`;
+    return dasar;
   }
 
   function lewatWaktu(s, durasi) {
@@ -1665,7 +1674,7 @@ tr.detail td { background: #fafafa; color: #333; }
               <input type="number" min="0" inputmode="decimal" data-field="pkIsi" value="${esc(isi)}" placeholder="Isi tiap pack">
             </div>
           </div>
-          <p>Qty yang di-packing ${formatAngka(angka(sesiDitutup.qtyAwal))}. Qty hasil packing dihitung dari Packingnya × isi per pack. Target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit, dihitung dari qty: qty 1.000 = 20 menit dan berlaku kelipatan. Kanban ${esc(sesiDitutup.kanban)} hanya dicatat dan tidak mengubah target waktu Packing.</p>
+          <p>Qty yang di-packing ${formatAngka(angka(sesiDitutup.qtyAwal))}. Qty hasil packing dihitung dari Packingnya × isi per pack. Target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit, dihitung dari qty: qty 1.000 = 20 menit dan berlaku kelipatan${jumlahOrangSesi(sesiDitutup) > 1 ? `, dibagi ${jumlahOrangSesi(sesiDitutup)} orang` : ""}. Kanban ${esc(sesiDitutup.kanban)} hanya dicatat dan tidak mengubah target waktu Packing.</p>
           ` : `
           <div class="grid-2">
             <div>
@@ -1677,7 +1686,7 @@ tr.detail td { background: #fafafa; color: #333; }
               <input type="number" min="0" inputmode="decimal" data-field="qcReject" value="${esc(reject)}" placeholder="Contoh: 15, atau 0 jika tidak ada">
             </div>
           </div>
-          <p>Qty awal ${formatAngka(angka(sesiDitutup.qtyAwal))} lembar. Kanban ${esc(sesiDitutup.kanban)}, target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit. Target QC dihitung kelipatan dari qty awal.</p>
+          <p>Qty awal ${formatAngka(angka(sesiDitutup.qtyAwal))} lembar. Kanban ${esc(sesiDitutup.kanban)}, target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit. Target QC dihitung kelipatan dari qty awal${jumlahOrangSesi(sesiDitutup) > 1 ? `, dibagi ${jumlahOrangSesi(sesiDitutup)} orang` : ""}.</p>
           `}
           ${lewat ? `
             <div class="callout warn"><strong>Lewat dari target waktu</strong>Durasi kerja sesi ini sudah melewati target waktu ${formatAngka(targetWaktu(sesiDitutup))} menit ${esc(teksDasarTarget(sesiDitutup))}. Alasan kenapa lewat dari waktunya wajib diisi.</div>
@@ -1695,7 +1704,7 @@ tr.detail td { background: #fafafa; color: #333; }
     return `
       <section class="bagian">
         <h2>Input Sesi ${tim}</h2>
-        <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS dan qty yang akan di-packing, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari qty: qty 1.000 = 20 menit, dan berlaku kelipatan. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi Packingnya berapa dan Isi per pack-nya berapa. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari qty awal. Contoh: Hijau dengan qty 500 lembar = 15 menit, Hijau dengan qty 2.000 lembar = 60 menit. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
+        <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS dan qty yang akan di-packing, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari qty: qty 1.000 = 20 menit, dan berlaku kelipatan. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi Packingnya berapa dan Isi per pack-nya berapa. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari qty awal. Contoh: Hijau dengan qty 500 lembar = 15 menit, Hijau dengan qty 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
         ${pesan ? `<div class="callout info"><strong>Catatan</strong>${esc(pesan)}</div>` : ""}
         ${daftarHadir.length === 0 ? `<p>Semua petugas ${tim} tercatat absen hari ini.</p>` : `
           <div class="grid-2">
@@ -1729,7 +1738,7 @@ tr.detail td { background: #fafafa; color: #333; }
                 <div><span>Selesai dihitung</span><span>${tim === "Packing" ? "Saat klik Selesai, setelah isi Packingnya berapa dan Isi per pack-nya berapa" : "Saat klik Selesai, setelah isi qty bagus dan qty reject"}</span></div>
                 <div><span>Hold</span><span>Alasan wajib diisi, dan perhitungan waktu berhenti selama hold</span></div>
                 <div><span>Durasi kerja</span><span>Dari Mulai sampai Selesai, dikurangi lama hold</span></div>
-                <div><span>Kerja bersama</span><span>Satu input untuk tim, hasil qty dibagi rata ke tiap anggota</span></div>
+                <div><span>Kerja bersama</span><span>Satu input untuk tim, hasil qty dibagi rata ke tiap anggota, dan target waktu juga dibagi jumlah orang</span></div>
                 <div><span>Setelah selesai</span><span>Input hilang dari daftar ${tim} dan tersimpan di Dashboard Rekap</span></div>
               </div>
               <div class="baris-tombol">
@@ -2031,7 +2040,7 @@ tr.detail td { background: #fafafa; color: #333; }
 
       <section class="bagian">
         <h2>Target Waktu per Warna Kanban</h2>
-        <p class="caption">Tabel warna kanban ini berlaku untuk QC. Target QC dihitung per 1.000 lembar: Hijau 30 menit, Biru 45 menit, Merah 60 menit. Target itu berlaku kelipatan dari qty awal. Contoh: kanban Hijau dengan qty 500 lembar = 15 menit, dan kanban Hijau dengan qty 2.000 lembar = 60 menit.</p>
+        <p class="caption">Tabel warna kanban ini berlaku untuk QC. Target QC dihitung per 1.000 lembar: Hijau 30 menit, Biru 45 menit, Merah 60 menit. Target itu berlaku kelipatan dari qty awal. Contoh: kanban Hijau dengan qty 500 lembar = 15 menit, dan kanban Hijau dengan qty 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Hijau dengan qty 1.000 lembar untuk 2 orang = 15 menit.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Kanban</th><th>Karakteristik</th><th>Target waktu QC / 1.000 lembar</th></tr></thead>
@@ -2040,12 +2049,12 @@ tr.detail td { background: #fafafa; color: #333; }
             </tbody>
           </table>
         </div>
-        <p class="caption">Untuk Packing, target waktu berdasarkan qty yang diisi saat mulai, bukan warna kanban. Qty 1.000 = 20 menit, dan berlaku kelipatan. Contoh: qty 500 = 10 menit, qty 1.000 = 20 menit, qty 2.000 = 40 menit, qty 3.000 = 60 menit.</p>
+        <p class="caption">Untuk Packing, target waktu berdasarkan qty yang diisi saat mulai, bukan warna kanban. Qty 1.000 = 20 menit, dan berlaku kelipatan. Contoh: qty 500 = 10 menit, qty 1.000 = 20 menit, qty 2.000 = 40 menit, qty 3.000 = 60 menit. Kalau dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: qty 1.000 untuk 2 orang = 10 menit.</p>
       </section>
 
       <section class="bagian">
         <h2>Notice Qty Kurang dan Lewat Waktu</h2>
-        <p class="caption">Untuk QC, qty kurang muncul kalau qty bagus ditambah qty reject lebih kecil dari qty awal. Untuk Packing, qty hasil adalah Packingnya × isi per pack, dan qty kurang muncul kalau hasil itu lebih kecil dari qty yang diisi saat mulai. Lewat waktu muncul kalau durasi kerja sesi QC atau Packing yang sudah selesai melebihi target waktunya. Target QC mengikuti warna kanban dan berlaku kelipatan. Target Packing mengikuti qty yang diisi saat mulai dan juga berlaku kelipatan. Kalau lewat dari target, alasan yang diisi tampil di kolom Alasan Lewat Waktu.</p>
+        <p class="caption">Untuk QC, qty kurang muncul kalau qty bagus ditambah qty reject lebih kecil dari qty awal. Untuk Packing, qty hasil adalah Packingnya × isi per pack, dan qty kurang muncul kalau hasil itu lebih kecil dari qty yang diisi saat mulai. Lewat waktu muncul kalau durasi kerja sesi QC atau Packing yang sudah selesai melebihi target waktunya. Target QC mengikuti warna kanban dan berlaku kelipatan. Target Packing mengikuti qty yang diisi saat mulai dan juga berlaku kelipatan. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Kalau lewat dari target, alasan yang diisi tampil di kolom Alasan Lewat Waktu.</p>
         ${notice.length === 0 ? `<p class="kosong">Belum ada sesi selesai yang qty-nya kurang atau lewat dari target waktu.</p>` : `
           <div class="table-wrap">
             <table>
