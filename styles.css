@@ -182,7 +182,7 @@ label.field, .label {
   color: var(--muted);
   margin: 12px 0 6px;
 }
-input[type="text"], input[type="number"], input[type="date"], select, textarea {
+input[type="text"], input[type="number"], input[type="date"], input[type="search"], select, textarea {
   width: 100%;
   min-height: var(--tap);
   border: 1px solid var(--line-strong);
@@ -354,6 +354,78 @@ table.ns-rekap { min-width: 1180px; }
   font-size: 14px;
 }
 .hasil-packing-kosong { color: var(--muted); font-size: 14px; }
+
+.forecast-blok { padding: 16px; }
+.forecast-kepala {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.forecast-kepala h2 { margin: 0; font-size: 20px; }
+.forecast-kepala .forecast-hari {
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.forecast-kepala .forecast-hari .seg.kotak { flex: 0 0 auto; }
+.forecast-kepala .forecast-hari input[type="date"] {
+  width: 168px;
+  min-width: 148px;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 8px;
+}
+.forecast-blok input[type="search"] { width: 100%; margin: 0 0 10px; }
+.forecast-terpilih {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f4f7fb;
+  font-size: 14px;
+}
+.forecast-daftar {
+  max-height: 280px;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+}
+.forecast-item {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.forecast-item.aktif {
+  border-color: #3B82F6;
+  background: #f5f9ff;
+}
+.forecast-atas {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.forecast-produk {
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.forecast-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
 
 .blok-insheet {
   margin-top: 14px;
@@ -591,6 +663,20 @@ table.rekap-ringkas td { font-size: 15px; }
 }
 
 @media (max-width: 560px) {
+  .forecast-kepala { align-items: stretch; }
+  .forecast-kepala .forecast-hari { width: 100%; gap: 4px; }
+  .forecast-kepala .forecast-hari .seg.kotak button {
+    padding: 8px 7px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .forecast-kepala .forecast-hari input[type="date"] {
+    width: 118px;
+    min-width: 110px;
+    min-height: 40px;
+    padding: 4px 4px;
+    font-size: 13px;
+  }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
   .kepala-packing { display: none; }

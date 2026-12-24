@@ -27,9 +27,9 @@ function tokenAda() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 }
 
-async function bacaState() {
+async function bacaState(segar) {
   try {
-    const hasil = await get(PATHNAME, { access: "private", useCache: false });
+    const hasil = await get(PATHNAME, { access: "private", useCache: segar ? false : true });
     if (!hasil || hasil.statusCode !== 200 || !hasil.stream) return keadaanAwal();
     const teks = await new Response(hasil.stream).text();
     const data = JSON.parse(teks);
@@ -48,7 +48,7 @@ async function tulisState(state) {
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
-    cacheControlMaxAge: 0,
+    cacheControlMaxAge: 60,
   });
 }
 
@@ -75,12 +75,12 @@ async function bacaBody(req) {
 async function simpanGabungan(masuk) {
   let terakhir = null;
   for (let percobaan = 0; percobaan < 5; percobaan += 1) {
-    const tersimpan = await bacaState();
+    const tersimpan = await bacaState(true);
     const gabungan = gabungState(tersimpan, masuk);
     gabungan.revision = (Number(tersimpan.revision) || 0) + 1;
     gabungan.updatedAt = new Date().toISOString();
     await tulisState(gabungan);
-    terakhir = await bacaState();
+    terakhir = await bacaState(true);
     if (Number(terakhir.revision) === Number(gabungan.revision) && jejakMasukAda(terakhir, masuk)) {
       return terakhir;
     }
@@ -102,7 +102,8 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === "GET") {
-      const state = await bacaState();
+      const url = new URL(req.url || "/api/state", "http://localhost");
+      const state = await bacaState(url.searchParams.get("segar") === "1");
       kirim(res, 200, balasan(state));
       return;
     }
@@ -121,6 +122,7 @@ export default async function handler(req, res) {
 
     kirim(res, 405, { ok: false, error: "Metode tidak didukung." });
   } catch (err) {
+    console.error("state api gagal", err && err.message ? err.message : err);
     kirim(res, 500, { ok: false, shared: true, error: "Gagal menyimpan atau membaca data." });
   }
 }

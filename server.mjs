@@ -3,6 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gabungState, jejakMasukAda, normalisasiState, sidikState } from "./lib/state-merge.js";
+import {
+  ambilDaftarDariRespons,
+  hariIniWib,
+  kelompokForecastTanggal,
+  rapikanForecastDaftar,
+  saringForecastTanggal,
+} from "./lib/forecast.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4173);
@@ -99,6 +106,51 @@ function bacaBody(req) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
+
+  if (url.pathname === "/api/forecast") {
+    try {
+      if (req.method !== "GET") {
+        kirimJson(res, 405, { ok: false, error: "Metode tidak didukung." });
+        return;
+      }
+      const semua = url.searchParams.get("semua") === "1";
+      const tanggal = url.searchParams.get("tanggal") || hariIniWib();
+      const state = bacaState();
+      let daftar = rapikanForecastDaftar(state.forecastBarangMasuk);
+      let sumber = "tersimpan";
+      let forecastSyncedAt = state.forecastSyncedAt || null;
+      if (process.env.PRINTHINK_API_TOKEN) {
+        try {
+          const live = await fetch("https://sistem.printhink.id/api?type=getpost&url=productionEntryItem/getAll&halaman=50&noHalaman=1", {
+            headers: { Authorization: `Bearer ${process.env.PRINTHINK_API_TOKEN}` },
+          });
+          if (live.ok) {
+            const mapped = rapikanForecastDaftar(ambilDaftarDariRespons(await live.json()));
+            if (mapped.length > 0) {
+              daftar = mapped;
+              sumber = "printhink";
+              forecastSyncedAt = new Date().toISOString();
+            }
+          }
+        } catch {
+          /* pakai data tersimpan */
+        }
+      }
+      const tersaring = saringForecastTanggal(daftar, tanggal, semua);
+      kirimJson(res, 200, {
+        ok: true,
+        sumber,
+        tanggal: semua ? null : tanggal,
+        semua,
+        forecastSyncedAt,
+        forecastBarangMasuk: tersaring,
+        kelompok: kelompokForecastTanggal(semua ? daftar : tersaring),
+      });
+    } catch {
+      kirimJson(res, 500, { ok: false, error: "Gagal membaca forecast." });
+    }
+    return;
+  }
 
   if (url.pathname === "/api/state") {
     try {

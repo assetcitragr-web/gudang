@@ -133,6 +133,28 @@ assert(sesiGabung.insheetPack === "2" && sesiGabung.insheetIsiPerPack === "50" &
 assert(Array.isArray(sesiGabung.packingItems) && sesiGabung.packingItems[0].keterangan === "inshet 40 pcs", "packingItems harus tetap ada kalau klien lama tidak mengirimnya");
 assert(sesiGabung.qtyPacking === "1000" && sesiGabung.totalPcs === "1000", "total pcs packing harus tetap ada kalau klien lama tidak mengirimnya");
 
+const denganForecast = gabungState(
+  {
+    ...live,
+    forecastBarangMasuk: [{ noNs: "NS148466", produk: "Paperbag Miwa Large" }],
+    forecastSyncedAt: "2026-12-24T03:29:00.000Z",
+  },
+  {
+    ...live,
+    orang: live.orang,
+    sesi: live.sesi,
+  }
+);
+assert(denganForecast.forecastBarangMasuk.length === 1, "forecast lama harus tetap ada kalau klien tidak mengirimnya");
+assert(denganForecast.orang.length === live.orang.length && denganForecast.sesi.length === live.sesi.length, "gabung forecast tidak boleh mengubah orang atau sesi");
+const forecastBaru = gabungState(denganForecast, {
+  ...denganForecast,
+  forecastBarangMasuk: [{ noNs: "NS150314", produk: "Lunch box" }],
+  forecastSyncedAt: "2026-12-24T04:00:00.000Z",
+});
+assert(forecastBaru.forecastBarangMasuk[0].noNs === "NS150314", "forecast yang lebih baru harus dipakai");
+assert(forecastBaru.sesi.some((s) => s.id === "QC-1"), "pembaruan forecast tidak boleh menghapus sesi");
+
 const sidik1 = sidikState(live);
 const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });
 assert(sidik1 === sidik2, "sidik tidak boleh bergantung pada revision atau jam server");
