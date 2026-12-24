@@ -51,5 +51,11 @@ assert(forecastAtauBawaan([]).length === 5, "daftar kosong harus memakai cadanga
 assert(forecastAtauBawaan([{ noNs: "NS1" }]).length === 1, "daftar tersimpan tidak boleh ditimpa cadangan");
 const hariIniBawaan = saringForecastTanggal(FORECAST_BAWAAN, "2026-12-24", false);
 assert(hariIniBawaan.length === 5, "cadangan harus tampil pada filter hari ini");
+const kebab = FORECAST_BAWAAN.find((item) => item.noNs === "NS150413");
+const homie = FORECAST_BAWAAN.find((item) => item.noNs === "NS150744");
+const snack = FORECAST_BAWAAN.find((item) => item.noNs === "NS151094");
+assert(kebab.qtyPo === 5000 && kebab.qtyMasukGudang === 5000 && kebab.customer === "Chickaroo" && kebab.sales === "Deva Utami", "qty NS150413 belum lengkap");
+assert(homie.qtyPo === 1000 && homie.produk === "LAMB-005 LUNCH BOX M - HOMIE" && homie.customer === "Ratih", "qty NS150744 belum lengkap");
+assert(snack.qtyMasukGudang === 1000 && snack.customer === "Ria Awalliya" && snack.targetKirim === "Jumat, 18 Des 2026", "qty NS151094 belum lengkap");
 
 console.log("test-forecast ok");

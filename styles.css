@@ -144,8 +144,14 @@ h3 {
   margin: 0 0 18px;
 }
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   border-bottom: 1px solid var(--line);
   gap: 0;
+  flex-wrap: wrap;
+  background: var(--bg);
+  padding-top: 4px;
 }
 .tabs button, .seg button {
   appearance: none;
@@ -842,6 +848,10 @@ table.rekap-ringkas td { font-size: 15px; }
 }
 
 @media (max-width: 560px) {
+  .tabs button {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
   .kartu-barang { flex-direction: column; }
   .kartu-barang-grid { grid-template-columns: 1fr; }
   .forecast-kepala { align-items: stretch; }

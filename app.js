@@ -102,9 +102,9 @@
   const FORECAST_BAWAAN = [
     { noNs: "NS148466", produk: "Paperbag Miwa Large", customer: "Chrissa", sales: "", qtyPo: 500, qtyMasukGudang: 500, tanggalMasuk: "24 Des 2026 10:11", targetKirim: "", posisiBarang: "Gudang Ketapang", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798082026532-56958b1a-WhatsApp%20Image%202026-12-24%20at%2010.12.43.jpeg" },
     { noNs: "NS150314", produk: "LAMB-006 LUNCH BOX L", customer: "Rachmat", sales: "", qtyPo: 40000, qtyMasukGudang: 40000, tanggalMasuk: "24 Des 2026 10:08", targetKirim: "", posisiBarang: "PALLET GUDANG", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798081764877-5bf32b7d-WhatsApp%20Image%202026-12-24%20at%2009.28.37.jpeg" },
-    { noNs: "NS150413", produk: "Kebab Packaging Custom P27 L8 T4 cm - chick-a-roo", customer: "", sales: "", qtyPo: 0, qtyMasukGudang: 0, tanggalMasuk: "24 Des 2026", targetKirim: "", posisiBarang: "", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798080435991-347347c7-WhatsApp%20Image%202026-12-24%20at%2009.27.48.jpeg" },
-    { noNs: "NS150744", produk: "PRICELIST", customer: "HOMIE", sales: "", qtyPo: 0, qtyMasukGudang: 0, tanggalMasuk: "24 Des 2026", targetKirim: "", posisiBarang: "", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798080378057-d6157b5b-WhatsApp%20Image%202026-12-24%20at%2009.26.45.jpeg" },
-    { noNs: "NS151094", produk: "PRICELIST", customer: "enin bakehouse", sales: "", qtyPo: 0, qtyMasukGudang: 0, tanggalMasuk: "24 Des 2026", targetKirim: "", posisiBarang: "", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798079648877-4b1a57e8-WhatsApp%20Image%202026-12-24%20at%2009.26.06%20(1).jpeg" },
+    { noNs: "NS150413", produk: "Kebab Packaging Custom P27 L8 T4 cm - chick-a-roo", customer: "Chickaroo", sales: "Deva Utami", qtyPo: 5000, qtyMasukGudang: 5000, tanggalMasuk: "24 Des 2026 09:46", targetKirim: "Senin, 14 Des 2026", posisiBarang: "PALLET GUDANG", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798080435991-347347c7-WhatsApp%20Image%202026-12-24%20at%2009.27.48.jpeg" },
+    { noNs: "NS150744", produk: "LAMB-005 LUNCH BOX M - HOMIE", customer: "Ratih", sales: "Ulfa Irwanti", qtyPo: 1000, qtyMasukGudang: 1000, tanggalMasuk: "24 Des 2026 09:45", targetKirim: "Sabtu, 19 Des 2026", posisiBarang: "PALLET GUDANG", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798080378057-d6157b5b-WhatsApp%20Image%202026-12-24%20at%2009.26.45.jpeg" },
+    { noNs: "NS151094", produk: "LAMF-027 Snack Box 12 x 16 (LAMINASI) - enin bakehouse", customer: "Ria Awalliya", sales: "Deva Utami", qtyPo: 1000, qtyMasukGudang: 1000, tanggalMasuk: "24 Des 2026 09:33", targetKirim: "Jumat, 18 Des 2026", posisiBarang: "PALLET GUDANG", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798079648877-4b1a57e8-WhatsApp%20Image%202026-12-24%20at%2009.26.06%20(1).jpeg" },
   ];
 
   function stempel() {
@@ -1989,7 +1989,7 @@
           <div class="metric"><div class="nilai">${formatAngka(totalPackQty)}</div><div class="nama">Hasil Packing</div></div>
         </div>
         ${absenHariIni.length ? `<p class="absen-ringkas">Absen: ${esc(absenHariIni.map((o) => `${o.nama} (${o.tim})`).join(", "))}</p>` : ""}
-        ${!ui.rekapSemua && daftarSesi.length === 0 ? `<p class="kosong">Belum ada data pada ${esc(judulHari)}.</p>` : ""}
+        ${!ui.rekapSemua && daftarSesi.length === 0 ? `<p class="kosong">${statusSinkron === "sambung" ? "Data rekap dari server belum bisa dimuat karena penyimpanan bersama sedang gangguan. Data yang tersimpan di perangkat ini tetap ditampilkan jika ada." : `Belum ada data pada ${esc(judulHari)}.`}</p>` : ""}
         <div class="seg kotak subtab-rekap">
           <button class="${bagian === "orang" ? "aktif" : ""}" data-aksi="rekap-bagian" data-nilai="orang">Rekap per Orang</button>
           <button class="${bagian === "ns" ? "aktif" : ""}" data-aksi="rekap-bagian" data-nilai="ns">Rekap per No NS</button>
@@ -2032,6 +2032,12 @@
         <strong>Uji coba</strong>
         ${esc(teksSimpan())} Dashboard tetap menyimpan input yang sudah selesai, termasuk alasan hold.
       </div>
+      ${statusSinkron === "sambung" ? `
+        <div class="callout warn" id="banner-gangguan">
+          <strong>Penyimpanan bersama sedang gangguan</strong>
+          Data sesi dari server belum bisa dimuat, jadi Dashboard bisa terlihat kosong. Ini bukan berarti data dihapus. Data yang sudah tersimpan di perangkat ini tetap dipakai. Tekan Segarkan lagi setelah penyimpanan pulih.
+        </div>
+      ` : ""}
       <div class="tabs">
         <button class="${ui.tab === "absen" ? "aktif" : ""}" data-aksi="tab" data-nilai="absen">1. Absen Pagi oleh Admin</button>
         <button class="${ui.tab === "qc" ? "aktif" : ""}" data-aksi="tab" data-nilai="qc">2. Input QC${qcBerjalan ? ` (${qcBerjalan})` : ""}</button>
