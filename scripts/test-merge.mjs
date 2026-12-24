@@ -109,6 +109,9 @@ const lamaTanpaFieldBaru = gabungState(
       ],
       qtyPacking: "1000",
       totalPcs: "1000",
+      produk: "Paperbag Miwa Large",
+      customer: "Chrissa",
+      imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/contoh.jpeg",
       updatedAt: "2026-12-23T05:00:00.000Z",
     }],
   },
@@ -132,6 +135,8 @@ assert(sesiGabung.qtyMasukGudang === "980", "qtyMasukGudang harus tetap ada kala
 assert(sesiGabung.insheetPack === "2" && sesiGabung.insheetIsiPerPack === "50" && sesiGabung.insheetQty === "100", "field insheet harus tetap ada kalau klien lama tidak mengirimnya");
 assert(Array.isArray(sesiGabung.packingItems) && sesiGabung.packingItems[0].keterangan === "inshet 40 pcs", "packingItems harus tetap ada kalau klien lama tidak mengirimnya");
 assert(sesiGabung.qtyPacking === "1000" && sesiGabung.totalPcs === "1000", "total pcs packing harus tetap ada kalau klien lama tidak mengirimnya");
+assert(sesiGabung.produk === "Paperbag Miwa Large" && sesiGabung.customer === "Chrissa", "produk dan customer harus tetap ada kalau klien lama tidak mengirimnya");
+assert(sesiGabung.imageUrl.includes("contoh.jpeg"), "imageUrl harus tetap ada kalau klien lama tidak mengirimnya");
 
 const denganForecast = gabungState(
   {

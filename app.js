@@ -35,6 +35,7 @@
     forecastSemua: false,
     forecastTanggal: "",
     forecastTampil: null,
+    gambarBesar: "",
     qcQtyAwal: "",
     pkQtyAwal: "",
     qcQtyMasuk: "",
@@ -97,6 +98,14 @@
       forecastSyncedAt: null,
     };
   }
+
+  const FORECAST_BAWAAN = [
+    { noNs: "NS148466", produk: "Paperbag Miwa Large", customer: "Chrissa", sales: "", qtyPo: 500, qtyMasukGudang: 500, tanggalMasuk: "24 Des 2026 10:11", targetKirim: "", posisiBarang: "Gudang Ketapang", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798082026532-56958b1a-WhatsApp%20Image%202026-12-24%20at%2010.12.43.jpeg" },
+    { noNs: "NS150314", produk: "LAMB-006 LUNCH BOX L", customer: "Rachmat", sales: "", qtyPo: 40000, qtyMasukGudang: 40000, tanggalMasuk: "24 Des 2026 10:08", targetKirim: "", posisiBarang: "PALLET GUDANG", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798081764877-5bf32b7d-WhatsApp%20Image%202026-12-24%20at%2009.28.37.jpeg" },
+    { noNs: "NS150413", produk: "Kebab Packaging Custom P27 L8 T4 cm - chick-a-roo", customer: "", sales: "", qtyPo: 0, qtyMasukGudang: 0, tanggalMasuk: "24 Des 2026", targetKirim: "", posisiBarang: "", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798080435991-347347c7-WhatsApp%20Image%202026-12-24%20at%2009.27.48.jpeg" },
+    { noNs: "NS150744", produk: "PRICELIST", customer: "HOMIE", sales: "", qtyPo: 0, qtyMasukGudang: 0, tanggalMasuk: "24 Des 2026", targetKirim: "", posisiBarang: "", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798080378057-d6157b5b-WhatsApp%20Image%202026-12-24%20at%2009.26.45.jpeg" },
+    { noNs: "NS151094", produk: "PRICELIST", customer: "enin bakehouse", sales: "", qtyPo: 0, qtyMasukGudang: 0, tanggalMasuk: "24 Des 2026", targetKirim: "", posisiBarang: "", imageUrl: "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798079648877-4b1a57e8-WhatsApp%20Image%202026-12-24%20at%2009.26.06%20(1).jpeg" },
+  ];
 
   function stempel() {
     return new Date().toISOString();
@@ -869,6 +878,7 @@
       insheetQty: "",
       produk: "",
       customer: "",
+      imageUrl: "",
       status: "berjalan",
       holds: [],
       updatedAt: mulaiIso,
@@ -877,6 +887,7 @@
     if (forecastDipilih && nsKunci(forecastDipilih.noNs) === nsKunci(nsBersih)) {
       baru.produk = forecastDipilih.produk || "";
       baru.customer = forecastDipilih.customer || "";
+      baru.imageUrl = urlGambarForecast(forecastDipilih);
     }
     data.sesi = [baru, ...data.sesi];
     const pesan = `Mulai tercatat pukul ${baru.mulai} untuk ${nama}, NS ${nsBersih}. Waktu dihitung sejak klik Mulai, sebelum geser barang.`;
@@ -1415,9 +1426,40 @@
     return String(nilai || "").trim().toUpperCase().replace(/^NS/, "");
   }
 
+  function urlGambarForecast(item) {
+    return String(item && item.imageUrl ? item.imageUrl : "").trim().replace(/ /g, "%20");
+  }
+
+  function teksQtyForecast(nilai) {
+    const angkaQty = Number(nilai);
+    if (!Number.isFinite(angkaQty) || angkaQty <= 0) return "-";
+    return formatAngka(angkaQty);
+  }
+
+  function isianQtyForecast(nilai) {
+    const angkaQty = Number(nilai);
+    if (!Number.isFinite(angkaQty) || angkaQty <= 0) return "";
+    return String(angkaQty);
+  }
+
+  function htmlFotoForecast(item, ukuran) {
+    const url = urlGambarForecast(item);
+    const kelas = ukuran === "besar" ? "foto-produk besar" : "foto-produk";
+    if (!url) return `<span class="${kelas} kosong-foto" aria-hidden="true">Tanpa foto</span>`;
+    return `
+      <span class="${kelas}" data-aksi="lihat-gambar" data-url="${esc(url)}" role="button" tabindex="0" aria-label="Perbesar foto ${esc(item.noNs || "produk")}">
+        <img src="${esc(url)}" alt="Foto ${esc(item.produk || item.noNs || "produk")}" loading="lazy" onerror="this.hidden=true;this.parentElement.classList.add('gagal')">
+        <span class="foto-gagal">Tanpa foto</span>
+      </span>
+    `;
+  }
+
   function daftarForecast() {
-    if (Array.isArray(ui.forecastTampil)) return ui.forecastTampil;
-    return Array.isArray(data.forecastBarangMasuk) ? data.forecastBarangMasuk : [];
+    const tersimpan = Array.isArray(ui.forecastTampil)
+      ? ui.forecastTampil
+      : (Array.isArray(data.forecastBarangMasuk) ? data.forecastBarangMasuk : []);
+    if (tersimpan.length > 0) return tersimpan;
+    return FORECAST_BAWAAN;
   }
 
   function tanggalForecast() {
@@ -1455,15 +1497,29 @@
     if (tim === "QC") {
       ui.qcForecastNs = item.noNs;
       ui.qcNs = item.noNs;
-      ui.qcQtyAwal = String(item.qtyPo ?? "");
-      ui.qcQtyMasuk = String(item.qtyMasukGudang ?? "");
+      ui.qcQtyAwal = isianQtyForecast(item.qtyPo);
+      ui.qcQtyMasuk = isianQtyForecast(item.qtyMasukGudang);
     } else {
       ui.pkForecastNs = item.noNs;
       ui.pkNs = item.noNs;
-      ui.pkQtyAwal = String(item.qtyPo ?? "");
-      ui.pkQtyMasuk = String(item.qtyMasukGudang ?? "");
+      ui.pkQtyAwal = isianQtyForecast(item.qtyPo);
+      ui.pkQtyMasuk = isianQtyForecast(item.qtyMasukGudang);
     }
     gambar();
+    fokusPetugas(tim);
+  }
+
+  function fokusPetugas(tim) {
+    const prefix = tim === "QC" ? "qc" : "pk";
+    const mode = tim === "QC" ? ui.qcMode : ui.pkMode;
+    const target = mode === "bersama"
+      ? document.querySelector(`[data-aksi="${prefix}-tim"]`)
+      : document.querySelector(`[data-field="${prefix}Nama"]`);
+    const gulir = document.getElementById(`pilih-petugas-${prefix}`) || target;
+    if (gulir && typeof gulir.scrollIntoView === "function") {
+      gulir.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
   }
 
   function batalForecast(tim) {
@@ -1479,6 +1535,32 @@
       ui.pkQtyMasuk = "";
     }
     gambar();
+  }
+
+  function htmlKartuBarangTerpilih(tim) {
+    const item = itemForecastDipilih(tim);
+    if (!item) return "";
+    return `
+      <div class="kartu-barang">
+        ${htmlFotoForecast(item, "besar")}
+        <div class="kartu-barang-isi">
+          <div class="kartu-barang-atas">
+            <strong>Kartu Barang Terpilih</strong>
+            <button type="button" class="btn diam kecil" data-aksi="batal-forecast" data-tim="${tim}">Ganti / Input Manual</button>
+          </div>
+          <div class="kartu-barang-grid">
+            <div><span>No NS</span><b>${esc(item.noNs)}</b></div>
+            <div><span>Nama Produk</span><b>${esc(item.produk || "-")}</b></div>
+            <div><span>Customer</span><b>${esc(item.customer || "-")}</b></div>
+            <div><span>Sales</span><b>${esc(item.sales || "-")}</b></div>
+            <div><span>Qty PO</span><b>${esc(teksQtyForecast(item.qtyPo))}</b></div>
+            <div><span>Qty Masuk Gudang</span><b>${esc(teksQtyForecast(item.qtyMasukGudang))}</b></div>
+            <div><span>Posisi Barang</span><b>${esc(item.posisiBarang || "-")}</b></div>
+            <div><span>Target Kirim</span><b>${esc(item.targetKirim || "-")}</b></div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function htmlForecast(tim) {
@@ -1501,15 +1583,9 @@
           </div>
         </div>
         <input type="search" data-field="forecastCari" value="${esc(ui.forecastCari)}" placeholder="Cari No NS, nama produk, atau customer...">
-        ${itemDipilih ? `
-          <div class="forecast-terpilih">
-            <span><strong>${esc(itemDipilih.noNs)}</strong> · ${esc(itemDipilih.produk || "-")} · ${esc(itemDipilih.customer || "-")}</span>
-            <button type="button" class="btn diam kecil" data-aksi="batal-forecast" data-tim="${tim}">Batal pilih</button>
-          </div>
-        ` : ""}
         <div class="forecast-tabel">
           <div class="forecast-thead">
-            <span>No NS / Produk</span>
+            <span>Foto / No NS / Produk</span>
             <span>Qty Masuk</span>
           </div>
           <div class="forecast-daftar">
@@ -1519,16 +1595,17 @@
               return `
                 <button type="button" class="forecast-item${aktif ? " aktif" : ""}" data-aksi="pilih-forecast" data-tim="${tim}" data-ns="${esc(item.noNs)}">
                   <div class="forecast-isi">
-                    <div>
+                    ${htmlFotoForecast(item, "kecil")}
+                    <div class="forecast-teks">
                       <div class="forecast-atas">
                         <strong>${esc(item.noNs)}</strong>
                         ${status ? `<span class="pill ${status === "Selesai" ? "ok" : status === "Hold" ? "hold" : "jalan"}">${esc(status)}</span>` : ""}
                       </div>
                       <div class="forecast-produk">${esc(item.produk || "-")}</div>
-                      <div class="forecast-meta">${esc(item.customer || "-")} · Qty PO ${esc(formatAngka(item.qtyPo))}</div>
+                      <div class="forecast-meta">${esc(item.customer || "-")} · Qty PO ${esc(teksQtyForecast(item.qtyPo))}</div>
                       <div class="forecast-meta">${esc(item.posisiBarang || "-")} · ${esc(item.tanggalMasuk || "-")}</div>
                     </div>
-                    <span class="badge-qty">${esc(formatAngka(item.qtyMasukGudang))} Pcs</span>
+                    <span class="badge-qty">${esc(teksQtyForecast(item.qtyMasukGudang))}${teksQtyForecast(item.qtyMasukGudang) === "-" ? "" : " Pcs"}</span>
                   </div>
                 </button>
               `;
@@ -1546,7 +1623,7 @@
       if (!res.ok) return;
       const body = await res.json();
       if (body && body.ok && Array.isArray(body.forecastBarangMasuk)) {
-        ui.forecastTampil = body.forecastBarangMasuk;
+        ui.forecastTampil = body.forecastBarangMasuk.length > 0 ? body.forecastBarangMasuk : FORECAST_BAWAAN;
         if (ui.tab === "qc" || ui.tab === "packing") gambar();
       }
     } catch {
@@ -1629,15 +1706,16 @@
         <h2>Input Sesi ${tim}</h2>
         <p class="caption">${tim === "Packing" ? "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu Packing dihitung dari Qty masuk gudang: qty 1.000 = 20 menit, dan berlaku kelipatan. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Warna kanban tetap dicatat, tetapi tidak mengubah target waktu Packing. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Saat Selesai, isi baris packing, tambah baris jika ada rincian lain, dan Insheet jika ada. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya." : "Pilih nama, isi No NS, Qty PO, dan Qty masuk gudang, lalu klik Mulai sebelum geser barang. Target waktu QC mengikuti warna kanban dan berlaku kelipatan dari Qty masuk gudang. Contoh: Hijau dengan qty masuk gudang 500 lembar = 15 menit, Hijau dengan qty masuk gudang 2.000 lembar = 60 menit. Kalau dikerjakan bersama, target waktu juga dibagi jumlah orang. Kalau dikerjakan berdua atau sebagai satu tim, pilih Bersama sebagai tim dan tandai semua petugas yang ikut. Hasil kerja bersama dibagi rata ke tiap orang. Qty bagus dan qty reject diisi saat klik Selesai. Kalau durasi kerja lewat dari target, alasan lewat dari waktu wajib diisi. Kalau pekerjaan tertahan, klik Hold dan isi alasannya."}</p>
         ${pesan ? `<div class="callout info"><strong>Catatan</strong>${esc(pesan)}</div>` : ""}
+        ${htmlKartuBarangTerpilih(tim)}
         ${daftarHadir.length === 0 ? `<p>Semua petugas ${tim} tercatat absen hari ini.</p>` : `
           <div class="grid-2">
-            <div class="kartu">
+            <div class="kartu" id="pilih-petugas-${prefix}">
               <div class="seg kotak">
                 <button class="${mode === "sendiri" ? "aktif" : ""}" data-aksi="mode" data-tim="${tim}" data-nilai="sendiri">Dikerjakan sendiri</button>
                 <button class="${mode === "bersama" ? "aktif" : ""}" data-aksi="mode" data-tim="${tim}" data-nilai="bersama">Bersama sebagai tim</button>
               </div>
               ${mode === "sendiri" ? `
-                <label class="field">Nama ${tim} yang hadir</label>
+                <label class="field">Pilih Petugas (Nama ${tim === "QC" ? "QC" : "Packing"})</label>
                 <select data-field="${prefix}Nama">
                   ${daftarHadir.map((o) => `<option value="${esc(o.nama)}" ${o.nama === namaAktif ? "selected" : ""}>${esc(o.nama)}</option>`).join("")}
                 </select>
@@ -1968,6 +2046,14 @@
         <span>${modeMandiri() ? "Penyimpanan di perangkat ini." : teksStatusSinkron()}</span>
         <button data-aksi="minta-hapus">Hapus data uji coba</button>
       </div>
+      ${ui.gambarBesar ? `
+        <div class="modal-latar lightbox-latar" data-aksi="tutup-gambar">
+          <div class="lightbox">
+            <img src="${esc(ui.gambarBesar)}" alt="Foto produk diperbesar">
+            <button type="button" class="btn diam" data-aksi="tutup-gambar">Tutup</button>
+          </div>
+        </div>
+      ` : ""}
       ${ui.konfirmasiHapus ? `
         <div class="modal-latar">
           <div class="modal">
@@ -2004,7 +2090,15 @@
     if (!tombol) return;
     const aksi = tombol.getAttribute("data-aksi");
     if (tombol.tagName === "INPUT" && tombol.type === "checkbox") return;
-    if (aksi === "segarkan") {
+    if (aksi === "lihat-gambar") {
+      ev.preventDefault();
+      ui.gambarBesar = tombol.getAttribute("data-url") || "";
+      gambar();
+    } else if (aksi === "tutup-gambar") {
+      if (ev.target.closest(".lightbox") && !ev.target.closest("[data-aksi='tutup-gambar']")) return;
+      ui.gambarBesar = "";
+      gambar();
+    } else if (aksi === "segarkan") {
       tarikBersama(true);
       muatForecast();
     } else if (aksi === "tab") {
@@ -2161,11 +2255,23 @@
   gambar();
   muatAwal();
   if (!modeMandiri()) {
-    setInterval(tarikBersama, 2500);
+    setInterval(() => {
+      tarikBersama();
+      muatForecast();
+    }, 10000);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") tarikBersama();
+      if (document.visibilityState === "visible") {
+        tarikBersama();
+        muatForecast();
+      }
     });
-    window.addEventListener("focus", () => tarikBersama());
-    window.addEventListener("online", () => tarikBersama());
+    window.addEventListener("focus", () => {
+      tarikBersama();
+      muatForecast();
+    });
+    window.addEventListener("online", () => {
+      tarikBersama();
+      muatForecast();
+    });
   }
 })();

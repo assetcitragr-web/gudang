@@ -15,11 +15,11 @@ Buka `http://127.0.0.1:4173`.
 
 Versi lokal menyimpan data di folder `.data` pada komputer yang menjalankan aplikasi. Versi yang di-host memakai penyimpanan bersama, jadi isian tidak ikut tersimpan di repositori ini.
 
-Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam waktu sekitar satu menit. Status di atas halaman menunjukkan apakah data sedang tersambung, misalnya `Live · sinkron 10.12`. Tombol `Segarkan` mengambil data terbaru secara manual.
+Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam waktu sekitar 10 detik, dan langsung saat ada isian, halaman dibuka lagi, atau tombol `Segarkan` diklik. Status di atas halaman menunjukkan apakah data sedang tersambung, misalnya `Live · sinkron 10.12`.
 
 Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, dan `Semua`, serta pemilih tanggal, dipakai untuk melihat pekerjaan pada hari tertentu. Ringkasan di atas menampilkan sesi selesai, sesi jalan atau hold, hasil QC, dan hasil packing. Tabel dibuka lewat `Rekap per Orang` atau `Rekap per No NS`. Klik No NS untuk melihat rincian tiap sesi.
 
-Di Input QC dan Input Packing ada daftar Forecast Barang Masuk. Daftar itu dibuka pada barang yang masuk hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, `Semua`, dan pemilih tanggal dipakai untuk melihat hari lain. Klik satu barang untuk mengisi No NS, Qty PO, dan Qty masuk gudang. Form tetap bisa diisi manual.
+Di Input QC dan Input Packing ada daftar Forecast Barang Masuk. Daftar itu dibuka pada barang yang masuk hari ini menurut waktu WIB. Tiap barang menampilkan foto produk. Klik foto untuk memperbesar. Tombol `Hari ini`, `Kemarin`, `Semua`, dan pemilih tanggal dipakai untuk melihat hari lain. Klik satu barang untuk menampilkan kartu barang terpilih dan mengisi No NS, Qty PO, dan Qty masuk gudang. Setelah itu tinggal pilih nama petugas, lalu klik Mulai. Tombol `Ganti / Input Manual` mengembalikan isian manual. Kalau daftar tersimpan kosong, aplikasi menampilkan cadangan barang masuk hari ini yang fotonya sudah tersedia.
 
 Saat mulai, petugas mengisi Qty PO dan Qty masuk gudang. Target waktu QC dan Packing dihitung dari Qty masuk gudang. Kalau sesi lama hanya punya qty awal, nilai itu dibaca sebagai Qty PO, dan Qty masuk gudang yang belum ada memakai Qty PO. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Packing qty masuk gudang 1.000 untuk 1 orang = 20 menit, untuk 2 orang = 10 menit. QC Hijau qty masuk gudang 1.000 untuk 1 orang = 30 menit, untuk 2 orang = 15 menit.
 

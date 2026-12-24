@@ -7,6 +7,7 @@ import {
   rapikanForecastDaftar,
   saringForecastTanggal,
 } from "../lib/forecast.js";
+import { forecastAtauBawaan } from "../lib/forecast-bawaan.js";
 
 const PATHNAME = "qc-packing-uji-coba/state.json";
 const SUMBER_PRINTHINK = "https://sistem.printhink.id/api?type=getpost&url=productionEntryItem/getAll&halaman=50&noHalaman=1";
@@ -80,6 +81,10 @@ export default async function handler(req, res) {
       }
     }
 
+    if (!daftar.length) {
+      daftar = rapikanForecastDaftar(forecastAtauBawaan(daftar));
+      sumber = "bawaan";
+    }
     const tersaring = saringForecastTanggal(daftar, tanggal, semua);
     kirim(res, 200, {
       ok: true,

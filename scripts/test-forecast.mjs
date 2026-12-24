@@ -1,9 +1,12 @@
 import {
+  ambilUrlGambar,
   hariIniWib,
   kelompokForecastTanggal,
+  rapikanForecastItem,
   saringForecastTanggal,
   tanggalMasukYmd,
 } from "../lib/forecast.js";
+import { FORECAST_BAWAAN, forecastAtauBawaan } from "../lib/forecast-bawaan.js";
 
 function assert(kondisi, pesan) {
   if (!kondisi) throw new Error(pesan);
@@ -32,5 +35,21 @@ const kelompok = kelompokForecastTanggal(daftar);
 assert(kelompok["2026-12-24"].length === 3 && kelompok["2026-12-23"].length === 1, "pengelompokan tanggal salah");
 const defaultHariIni = saringForecastTanggal(daftar, "", false);
 assert(defaultHariIni.every((item) => tanggalMasukYmd(item.tanggalMasuk) === hariIniWib()), "default kosong harus hari ini WIB");
+
+const urlSpasi = ambilUrlGambar({
+  fileDocumentProductionEntryItem: "1798082026532-56958b1a-WhatsApp Image 2026-12-24 at 10.12.43.jpeg",
+});
+assert(urlSpasi === "https://api.sistem.printhink.id/upload/fileDocumentProductionEntryItem/1798082026532-56958b1a-WhatsApp%20Image%202026-12-24%20at%2010.12.43.jpeg", "spasi pada URL gambar harus jadi %20");
+const urlProduksi = rapikanForecastItem({
+  noNs: "NS150314",
+  fileProductionEntryItem: "https://api.sistem.printhink.id/upload/fileProductionEntryItem/contoh foto.jpeg",
+});
+assert(urlProduksi.imageUrl.includes("fileProductionEntryItem/contoh%20foto.jpeg"), "fileProductionEntryItem harus terbaca");
+assert(FORECAST_BAWAAN.length === 5, "cadangan hari ini harus 5 barang");
+assert(FORECAST_BAWAAN.every((item) => item.imageUrl.includes("%20") && item.tanggalMasuk.startsWith("24 Des 2026")), "cadangan harus punya foto dan tanggal hari ini");
+assert(forecastAtauBawaan([]).length === 5, "daftar kosong harus memakai cadangan");
+assert(forecastAtauBawaan([{ noNs: "NS1" }]).length === 1, "daftar tersimpan tidak boleh ditimpa cadangan");
+const hariIniBawaan = saringForecastTanggal(FORECAST_BAWAAN, "2026-12-24", false);
+assert(hariIniBawaan.length === 5, "cadangan harus tampil pada filter hari ini");
 
 console.log("test-forecast ok");

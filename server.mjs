@@ -10,6 +10,7 @@ import {
   rapikanForecastDaftar,
   saringForecastTanggal,
 } from "./lib/forecast.js";
+import { forecastAtauBawaan } from "./lib/forecast-bawaan.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4173);
@@ -135,6 +136,10 @@ const server = http.createServer(async (req, res) => {
         } catch {
           /* pakai data tersimpan */
         }
+      }
+      if (!daftar.length) {
+        daftar = rapikanForecastDaftar(forecastAtauBawaan(daftar));
+        sumber = "bawaan";
       }
       const tersaring = saringForecastTanggal(daftar, tanggal, semua);
       kirimJson(res, 200, {
