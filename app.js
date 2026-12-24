@@ -1507,22 +1507,33 @@
             <button type="button" class="btn diam kecil" data-aksi="batal-forecast" data-tim="${tim}">Batal pilih</button>
           </div>
         ` : ""}
-        <div class="forecast-daftar">
-          ${daftar.length === 0 ? `<p class="kosong">Tidak ada barang masuk pada pilihan ini.</p>` : daftar.map((item) => {
-            const status = statusForecast(tim, item.noNs);
-            const aktif = dipilih && nsKunci(dipilih) === nsKunci(item.noNs);
-            return `
-              <button type="button" class="forecast-item${aktif ? " aktif" : ""}" data-aksi="pilih-forecast" data-tim="${tim}" data-ns="${esc(item.noNs)}">
-                <div class="forecast-atas">
-                  <strong>${esc(item.noNs)}</strong>
-                  ${status ? `<span class="pill ${status === "Selesai" ? "ok" : status === "Hold" ? "hold" : "jalan"}">${esc(status)}</span>` : ""}
-                </div>
-                <div class="forecast-produk">${esc(item.produk || "-")}</div>
-                <div class="forecast-meta">${esc(item.customer || "-")} · Qty PO ${esc(formatAngka(item.qtyPo))} · Qty Masuk ${esc(formatAngka(item.qtyMasukGudang))}</div>
-                <div class="forecast-meta">${esc(item.posisiBarang || "-")} · ${esc(item.tanggalMasuk || "-")}</div>
-              </button>
-            `;
-          }).join("")}
+        <div class="forecast-tabel">
+          <div class="forecast-thead">
+            <span>No NS / Produk</span>
+            <span>Qty Masuk</span>
+          </div>
+          <div class="forecast-daftar">
+            ${daftar.length === 0 ? `<p class="kosong">Tidak ada barang masuk pada pilihan ini.</p>` : daftar.map((item) => {
+              const status = statusForecast(tim, item.noNs);
+              const aktif = dipilih && nsKunci(dipilih) === nsKunci(item.noNs);
+              return `
+                <button type="button" class="forecast-item${aktif ? " aktif" : ""}" data-aksi="pilih-forecast" data-tim="${tim}" data-ns="${esc(item.noNs)}">
+                  <div class="forecast-isi">
+                    <div>
+                      <div class="forecast-atas">
+                        <strong>${esc(item.noNs)}</strong>
+                        ${status ? `<span class="pill ${status === "Selesai" ? "ok" : status === "Hold" ? "hold" : "jalan"}">${esc(status)}</span>` : ""}
+                      </div>
+                      <div class="forecast-produk">${esc(item.produk || "-")}</div>
+                      <div class="forecast-meta">${esc(item.customer || "-")} · Qty PO ${esc(formatAngka(item.qtyPo))}</div>
+                      <div class="forecast-meta">${esc(item.posisiBarang || "-")} · ${esc(item.tanggalMasuk || "-")}</div>
+                    </div>
+                    <span class="badge-qty">${esc(formatAngka(item.qtyMasukGudang))} Pcs</span>
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
         </div>
       </section>
     `;
@@ -1726,8 +1737,8 @@
     if (daftar.some((s) => s.status === "berjalan")) badge.push(`<span class="pill jalan">Jalan</span>`);
     if (daftar.some((s) => s.status === "hold")) badge.push(`<span class="pill hold">Hold</span>`);
     if (daftar.length > 0 && daftar.every((s) => s.status === "selesai")) badge.push(`<span class="pill ok">Selesai</span>`);
-    if (daftar.some((s) => s.status === "selesai" && lewatWaktu(s, s.durasiMenit))) badge.push(`<span class="pill warn">Lewat target</span>`);
-    if (daftar.some((s) => qtyKurang(s) > 0)) badge.push(`<span class="pill warn">Kurang qty</span>`);
+    if (daftar.some((s) => s.status === "selesai" && lewatWaktu(s, s.durasiMenit))) badge.push(`<span class="pill bahaya">Lewat target</span>`);
+    if (daftar.some((s) => qtyKurang(s) > 0)) badge.push(`<span class="pill bahaya">Kurang qty</span>`);
     return badge.join("") || "-";
   }
 
@@ -1928,7 +1939,11 @@
     const pkBerjalan = data.sesi.filter((s) => s.tim === "Packing" && s.status !== "selesai").length;
     akar.innerHTML = `
       <div class="judul-baris">
-        <h1>Input QC dan Packing</h1>
+        <div>
+          <p class="eyebrow">Gudang</p>
+          <h1>Input QC dan Packing</h1>
+          <p class="tanggal-hari">${esc(teksTanggal(hariIni(), false))}</p>
+        </div>
         <div class="sinkron-bar">
           <span id="status-sinkron" class="status-sinkron${statusSinkron === "sambung" ? " sambung" : ""}">${esc(teksStatusSinkron())}</span>
           ${modeMandiri() ? "" : `<button type="button" class="btn-segar" data-aksi="segarkan">Segarkan</button>`}
