@@ -813,7 +813,7 @@
     const kanban = tim === "QC" ? ui.qcKanban : ui.pkKanban;
     const anggota = mode === "bersama" ? anggotaPilihan : [namaAktif];
     const nama = anggota.join(" & ");
-    const nsBersih = ns.trim();
+    const nsBersih = rapikanNoNs(ns);
     const setPesan = (pesan) => {
       if (tim === "QC") ui.qcPesan = pesan;
       else ui.pkPesan = pesan;
@@ -964,7 +964,7 @@
     );
     if (sesiJalan.length > 0) {
       const sibuk = anggotaSesi(target).filter((n) => sesiJalan.some((s) => anggotaSesi(s).includes(n)));
-      const nsJalan = Array.from(new Set(sesiJalan.map((s) => s.ns))).join(", ");
+      const nsJalan = Array.from(new Set(sesiJalan.map((s) => tampilNs(s.ns)))).join(", ");
       const pesan = `${sibuk.join(", ")} sedang mengerjakan NS ${nsJalan}. Selesaikan atau Hold sesi yang sedang berjalan dulu sebelum melanjutkan sesi ini.`;
       if (target.tim === "QC") ui.qcPesan = pesan;
       else ui.pkPesan = pesan;
@@ -1287,7 +1287,7 @@
           isiCampur,
           insheet,
           teksInsheetOrang,
-          daftarNs: Array.from(new Set(milik.map((s) => s.ns))).join(", "),
+          daftarNs: Array.from(new Set(milik.map((s) => tampilNs(s.ns)))).join(", "),
         };
       });
   }
@@ -1305,8 +1305,9 @@
   function rekapNs() {
     const grup = new Map();
     sesiTampil().forEach((s) => {
-      const ada = grup.get(s.ns) ?? {
-        ns: s.ns,
+      const kunci = nsKunci(s.ns) || tampilNs(s.ns);
+      const ada = grup.get(kunci) ?? {
+        ns: tampilNs(s.ns),
         petugas: new Set(),
         qcBagus: 0,
         qcReject: 0,
@@ -1334,7 +1335,7 @@
           else if (ada.pkIsi !== isi) ada.pkIsiCampur = true;
         }
       }
-      grup.set(s.ns, ada);
+      grup.set(kunci, ada);
     });
     return Array.from(grup.values()).sort((a, b) => a.ns.localeCompare(b.ns));
   }
@@ -1422,8 +1423,19 @@
     return `${cocok[3]}-${String(bulan).padStart(2, "0")}-${String(cocok[1]).padStart(2, "0")}`;
   }
 
+  function rapikanNoNs(nilai) {
+    const rapat = String(nilai || "").trim().toUpperCase().replace(/[\s-]+/g, "");
+    if (!rapat) return "";
+    if (/^\d+$/.test(rapat)) return `NS${rapat}`;
+    return rapat;
+  }
+
   function nsKunci(nilai) {
-    return String(nilai || "").trim().toUpperCase().replace(/^NS/, "");
+    return rapikanNoNs(nilai).replace(/^NS/, "");
+  }
+
+  function tampilNs(nilai) {
+    return rapikanNoNs(nilai) || String(nilai || "").trim();
   }
 
   function urlGambarForecast(item) {
@@ -1471,8 +1483,9 @@
     return daftarForecast().filter((item) => {
       if (!ui.forecastSemua && tanggalMasukYmd(item.tanggalMasuk) !== tanggalForecast()) return false;
       if (!cari) return true;
-      const teks = `${item.noNs || ""} ${item.produk || ""} ${item.customer || ""}`.toLocaleLowerCase("id-ID");
-      return teks.includes(cari);
+      const teks = `${tampilNs(item.noNs)} ${item.produk || ""} ${item.customer || ""}`.toLocaleLowerCase("id-ID");
+      const kunciCari = nsKunci(cari);
+      return teks.includes(cari) || (kunciCari && nsKunci(item.noNs).includes(kunciCari));
     });
   }
 
@@ -1495,13 +1508,13 @@
     const item = daftarForecast().find((baris) => nsKunci(baris.noNs) === nsKunci(noNs));
     if (!item) return;
     if (tim === "QC") {
-      ui.qcForecastNs = item.noNs;
-      ui.qcNs = item.noNs;
+      ui.qcForecastNs = tampilNs(item.noNs);
+      ui.qcNs = tampilNs(item.noNs);
       ui.qcQtyAwal = isianQtyForecast(item.qtyPo);
       ui.qcQtyMasuk = isianQtyForecast(item.qtyMasukGudang);
     } else {
-      ui.pkForecastNs = item.noNs;
-      ui.pkNs = item.noNs;
+      ui.pkForecastNs = tampilNs(item.noNs);
+      ui.pkNs = tampilNs(item.noNs);
       ui.pkQtyAwal = isianQtyForecast(item.qtyPo);
       ui.pkQtyMasuk = isianQtyForecast(item.qtyMasukGudang);
     }
@@ -1663,7 +1676,7 @@
       selesaiHtml = `
         <section class="bagian">
           <h2>Selesaikan Sesi ${tim}</h2>
-          <p class="caption">${esc(sesiDitutup.nama)}, NS ${esc(sesiDitutup.ns)}, mulai pukul ${esc(sesiDitutup.mulai)}. Isi hasil sebelum sesi ditutup.</p>
+          <p class="caption">${esc(sesiDitutup.nama)}, NS ${esc(tampilNs(sesiDitutup.ns))}, mulai pukul ${esc(sesiDitutup.mulai)}. Isi hasil sebelum sesi ditutup.</p>
           ${pesanSelesai ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(pesanSelesai)}</div>` : ""}
           ${tim === "Packing" ? `
           ${htmlDaftarBarisPacking()}
@@ -1724,7 +1737,7 @@
                 ${daftarHadir.map((o) => htmlSaklar(o.nama, o.nama, timDipilih.includes(o.nama), tim === "QC" ? "qc-tim" : "pk-tim")).join("")}
               `}
               <label class="field">No NS</label>
-              <input type="text" data-field="${prefix}Ns" value="${esc(ns)}" placeholder="Contoh: NS-2612-081">
+              <input type="text" data-field="${prefix}Ns" value="${esc(ns)}" placeholder="Contoh: NS148466" autocomplete="off">
               <label class="field">Qty PO${tim === "Packing" ? "" : " (lembar)"}</label>
               <input type="number" min="0" inputmode="decimal" data-field="${prefix}QtyAwal" value="${esc(qtyAwal)}" placeholder="Contoh: 1000">
               <label class="field">Qty masuk gudang${tim === "Packing" ? "" : " (lembar)"}</label>
@@ -1754,7 +1767,7 @@
       ${sesiHold ? `
         <section class="bagian">
           <h2>Hold Sesi ${tim}</h2>
-          <p class="caption">${esc(sesiHold.nama)}, NS ${esc(sesiHold.ns)}, Qty PO ${esc(teksQtyPo(sesiHold))}, Qty masuk gudang ${esc(teksQtyMasuk(sesiHold))}, mulai pukul ${esc(sesiHold.mulai)}. Alasan hold wajib diisi.</p>
+          <p class="caption">${esc(sesiHold.nama)}, NS ${esc(tampilNs(sesiHold.ns))}, Qty PO ${esc(teksQtyPo(sesiHold))}, Qty masuk gudang ${esc(teksQtyMasuk(sesiHold))}, mulai pukul ${esc(sesiHold.mulai)}. Alasan hold wajib diisi.</p>
           ${ui.holdPesan ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(ui.holdPesan)}</div>` : ""}
           <label class="field">Alasan hold</label>
           <input type="text" data-field="holdAlasan" value="${esc(ui.holdAlasan)}" placeholder="Tulis alasan hold">
@@ -1776,7 +1789,7 @@
                 ${berjalan.map((s) => `
                   <tr>
                     <td>${esc(kerjaBersama(s) ? `${s.nama} (kerja bersama)` : s.nama)}</td>
-                    <td>${esc(s.ns)}</td>
+                    <td>${esc(tampilNs(s.ns))}</td>
                     <td class="angka">${esc(teksQtyPo(s))}</td>
                     <td class="angka">${esc(teksQtyMasuk(s))}</td>
                     <td>${esc(teksMulaiAktif(s))}</td>
@@ -2235,6 +2248,11 @@
         ui.forecastTanggal = el.value;
         gambar();
       }
+      return;
+    }
+    if (field === "qcNs" || field === "pkNs") {
+      ui[field] = rapikanNoNs(el.value);
+      gambar();
       return;
     }
     if (field) ui[field] = el.value;
