@@ -28,6 +28,13 @@
     kirimTanggal: sessionStorage.getItem("qc-packing-kirim-tanggal") || "",
     kirimCari: "",
     kirimStatus: sessionStorage.getItem("qc-packing-kirim-status") || "Semua",
+    sjSemua: sessionStorage.getItem("qc-packing-sj-semua") === "1",
+    sjTanggal: sessionStorage.getItem("qc-packing-sj-tanggal") || "",
+    sjCari: "",
+    sjStatus: sessionStorage.getItem("qc-packing-sj-status") || "Semua",
+    sjDraft: {},
+    sjEditNs: "",
+    sjPesan: "",
     aturNs: "",
     aturRequest: false,
     aturNamaSales: "",
@@ -2225,12 +2232,13 @@
       alamatKirim: String(ui.aturAlamat || "").trim(),
       catatanAlamat: String(ui.aturCatatanAlamat || "").trim(),
       statusKirim: tetapTerkirim ? "terkirim" : (siap ? "siap" : ""),
+      statusSj: !requestSales ? "" : (tetapTerkirim ? "terkirim" : (siap ? "terbit" : "perlu")),
       requestIso: requestSales ? ((lama && lama.requestIso) || sekarang) : "",
       siapIso: siap ? ((lama && lama.siapIso) || sekarang) : "",
       sjIso: noSuratJalan ? ((lama && lama.noSuratJalan === noSuratJalan && lama.sjIso) || sekarang) : "",
       terkirimIso: tetapTerkirim ? (lama.terkirimIso || sekarang) : "",
       updatedAt: sekarang,
-      sumber: "manual",
+      sumber: noSuratJalan ? ((lama && lama.sumber) || "manual") : "sales",
     };
     data.pengiriman = [...daftarPengiriman().filter((item) => item.id !== catatan.id && nsKunci(item.noNs) !== catatan.id), catatan];
     ui.aturNs = "";
@@ -2245,7 +2253,7 @@
     const sekarang = stempel();
     data.pengiriman = daftarPengiriman().map((item) => (
       item.id === catatan.id
-        ? { ...item, statusKirim: "terkirim", terkirimIso: sekarang, updatedAt: sekarang }
+        ? { ...item, statusKirim: "terkirim", statusSj: "terkirim", terkirimIso: sekarang, updatedAt: sekarang }
         : item
     ));
     simpan();
@@ -2293,6 +2301,7 @@
           alamatKirim: catatan.alamatKirim || "",
           catatanAlamat: catatan.catatanAlamat || "",
           statusKirim,
+          statusSj: terkirim ? "terkirim" : (adaSj ? "terbit" : "perlu"),
           requestIso: catatan.requestIso || catatan.updatedAt || "",
           sjIso: catatan.sjIso || catatan.siapIso || "",
           terkirimIso: catatan.terkirimIso || "",
@@ -2541,6 +2550,239 @@
     `;
   }
 
+  function tanggalSjDipilih() {
+    return ui.sjTanggal || hariIni();
+  }
+
+  function simpanPilihanSj() {
+    sessionStorage.setItem("qc-packing-sj-semua", ui.sjSemua ? "1" : "0");
+    sessionStorage.setItem("qc-packing-sj-tanggal", tanggalSjDipilih());
+    sessionStorage.setItem("qc-packing-sj-status", ui.sjStatus);
+  }
+
+  function pilihHariSj(ymd) {
+    ui.sjSemua = false;
+    ui.sjTanggal = ymd || hariIni();
+    simpanPilihanSj();
+    gambar();
+  }
+
+  function labelStatusSj(status) {
+    if (status === "terkirim") return "Sudah Terkirim";
+    if (status === "terbit") return "SJ Terbit";
+    return "Perlu Terbit SJ";
+  }
+
+  function sjDasar() {
+    const hari = tanggalSjDipilih();
+    const cari = ui.sjCari.trim().toLocaleLowerCase("id-ID");
+    const kunciCari = nsKunci(cari);
+    return daftarListPengiriman().filter((baris) => {
+      if (!ui.sjSemua && baris.tanggal !== hari) return false;
+      if (!cari) return true;
+      const teks = `${baris.ns} ${baris.namaRequestSales} ${baris.sales} ${baris.customer} ${baris.noSuratJalan} ${baris.produk}`.toLocaleLowerCase("id-ID");
+      return teks.includes(cari) || (kunciCari && nsKunci(baris.ns).includes(kunciCari));
+    });
+  }
+
+  function sjTampil() {
+    return sjDasar().filter((baris) => {
+      if (ui.sjStatus === "Semua") return true;
+      if (ui.sjStatus === "Perlu Terbit SJ") return baris.statusSj === "perlu";
+      if (ui.sjStatus === "SJ Terbit") return baris.statusSj === "terbit" || baris.statusSj === "terkirim";
+      return true;
+    });
+  }
+
+  function drafSj(ns) {
+    const kunci = nsKunci(ns);
+    if (Object.prototype.hasOwnProperty.call(ui.sjDraft, kunci)) return ui.sjDraft[kunci];
+    const catatan = cariPengiriman(ns);
+    return (catatan && catatan.noSuratJalan) || "";
+  }
+
+  function terbitkanSj(ns) {
+    const siap = daftarReadyKirim().some((item) => nsKunci(item.ns) === nsKunci(ns));
+    const catatan = cariPengiriman(ns);
+    if (!siap || !requestSalesAktif(catatan)) {
+      ui.sjPesan = "No NS ini belum di-request Sales atau belum Ready Kirim.";
+      gambar();
+      return;
+    }
+    const nomor = String(drafSj(ns) || "").trim();
+    if (!nomor) {
+      ui.sjPesan = "Isi nomor Surat Jalan sebelum diterbitkan.";
+      gambar();
+      return;
+    }
+    const sekarang = stempel();
+    const nomorSama = catatan.noSuratJalan === nomor;
+    const tetapTerkirim = catatan.statusKirim === "terkirim";
+    data.pengiriman = daftarPengiriman().map((item) => (
+      item.id === catatan.id || nsKunci(item.noNs) === nsKunci(ns)
+        ? {
+          ...item,
+          noSuratJalan: nomor,
+          statusKirim: tetapTerkirim ? "terkirim" : "siap",
+          statusSj: tetapTerkirim ? "terkirim" : "terbit",
+          siapIso: item.siapIso || sekarang,
+          sjIso: nomorSama && item.sjIso ? item.sjIso : sekarang,
+          updatedAt: sekarang,
+          sumber: "finance",
+        }
+        : item
+    ));
+    delete ui.sjDraft[nsKunci(ns)];
+    ui.sjEditNs = "";
+    ui.sjPesan = "";
+    simpan();
+    gambar();
+  }
+
+  function eksporSjCsv() {
+    const baris = sjTampil();
+    const kepala = ["Waktu Request", "No NS", "Produk", "Sales", "Customer", "Jumlah Pack", "Total Pcs", "Insheet", "Penerima", "Alamat", "No Surat Jalan", "Status", "Waktu Terbit WIB"];
+    const isi = [kepala, ...baris.map((item) => [
+      `${teksTanggalKirim(tanggalWib(item.requestIso))} ${jamDetikWib(item.requestIso)}`,
+      item.ns,
+      item.produk,
+      item.namaRequestSales || item.sales,
+      item.customer,
+      item.totalPack,
+      item.totalPcs,
+      item.insheetTeks || "",
+      item.kontak1 || item.penerima,
+      item.alamatKirim,
+      item.noSuratJalan || "",
+      labelStatusSj(item.statusSj),
+      item.sjIso ? `${teksTanggalKirim(tanggalWib(item.sjIso))} ${jamDetikWib(item.sjIso)}` : "",
+    ])];
+    const csv = `\uFEFF${isi.map((kolom) => kolom.map((sel) => `"${String(sel ?? "").replace(/"/g, '""')}"`).join(",")).join("\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const tautan = document.createElement("a");
+    tautan.href = url;
+    tautan.download = `surat-jalan-finance-${ui.sjSemua ? "semua" : tanggalSjDipilih()}.csv`;
+    document.body.appendChild(tautan);
+    tautan.click();
+    tautan.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function htmlAksiSuratJalan(item) {
+    const sedangEdit = nsKunci(ui.sjEditNs) === nsKunci(item.ns);
+    if (item.statusSj === "perlu" || sedangEdit) {
+      return `
+        <div class="sj-form">
+          <input type="text" data-field="sjDraft-${esc(nsKunci(item.ns))}" value="${esc(drafSj(item.ns))}" placeholder="Nomor Surat Jalan" aria-label="Nomor Surat Jalan ${esc(item.ns)}">
+          <button type="button" class="btn utama kecil" data-aksi="terbitkan-sj" data-ns="${esc(item.ns)}">${sedangEdit ? "Simpan SJ" : "Terbitkan SJ"}</button>
+          ${sedangEdit ? `<button type="button" class="btn diam kecil" data-aksi="batal-edit-sj">Batal</button>` : ""}
+        </div>
+      `;
+    }
+    return `
+      <div class="kirim-sj">
+        <div class="sj-badge"><span>PDF</span></div>
+        <strong class="sj-judul">Surat Jalan</strong>
+        <div>${esc(item.noSuratJalan)}</div>
+        <div class="catatan-kecil">${esc(teksTanggalKirim(tanggalWib(item.sjIso)))} ${esc(jamDetikWib(item.sjIso))} WIB</div>
+        ${item.statusSj === "terkirim" ? `<span class="pill ok">Sudah Terkirim</span>` : `<span class="pill jalan">SJ Terbit</span>`}
+        <button type="button" class="btn diam kecil" data-aksi="edit-sj" data-ns="${esc(item.ns)}">Edit</button>
+      </div>
+    `;
+  }
+
+  function htmlSuratJalanFinance() {
+    const hariAktif = tanggalSjDipilih();
+    const hariIniYmd = hariIni();
+    const kemarin = geserTanggal(hariIniYmd, -1);
+    const dasar = sjDasar();
+    const baris = sjTampil();
+    const perlu = dasar.filter((item) => item.statusSj === "perlu").length;
+    const terbit = dasar.filter((item) => item.statusSj === "terbit").length;
+    const terkirim = dasar.filter((item) => item.statusSj === "terkirim").length;
+    const judulHari = ui.sjSemua ? "Semua hari" : teksTanggal(hariAktif, false);
+    return `
+      <section class="bagian rekap-atas">
+        <div class="ready-filter kirim-filter">
+          <input type="search" data-field="sjCari" value="${esc(ui.sjCari)}" placeholder="Cari No NS, Sales, Customer, atau No SJ" aria-label="Cari Surat Jalan Finance">
+          <label class="kirim-tanggal">
+            <span>Pilih Tanggal</span>
+            <input type="date" data-field="sjTanggal" value="${esc(hariAktif)}" aria-label="Pilih Tanggal Surat Jalan">
+          </label>
+          <div class="seg kotak">
+            <button class="${!ui.sjSemua && hariAktif === hariIniYmd ? "aktif" : ""}" data-aksi="sj-hari-ini">Hari ini</button>
+            <button class="${!ui.sjSemua && hariAktif === kemarin ? "aktif" : ""}" data-aksi="sj-kemarin">Kemarin</button>
+            <button class="${ui.sjSemua ? "aktif" : ""}" data-aksi="sj-semua">Semua</button>
+          </div>
+          <div class="seg kotak">
+            <button class="${ui.sjStatus === "Semua" ? "aktif" : ""}" data-aksi="sj-status" data-nilai="Semua">Semua</button>
+            <button class="${ui.sjStatus === "Perlu Terbit SJ" ? "aktif" : ""}" data-aksi="sj-status" data-nilai="Perlu Terbit SJ">Perlu Terbit SJ</button>
+            <button class="${ui.sjStatus === "SJ Terbit" ? "aktif" : ""}" data-aksi="sj-status" data-nilai="SJ Terbit">SJ Terbit</button>
+          </div>
+          <button type="button" class="btn utama kecil" data-aksi="sj-ekspor">Export CSV</button>
+        </div>
+        <p class="kirim-ringkas">Perlu Terbit SJ <strong>${perlu}</strong> · SJ Terbit <strong>${terbit}</strong> · Sudah Terkirim <strong>${terkirim}</strong></p>
+      </section>
+      <section class="bagian rekap-ringkas-bagian">
+        <h2>Surat Jalan (Finance)</h2>
+        <p class="caption">Daftar ini berisi No NS yang sudah Ready Kirim dan sudah di-request Sales. Finance menerbitkan Surat Jalan di sini. Setelah SJ terbit, tab Pengiriman langsung menampilkan nomor SJ dan tombol Tandai Terkirim aktif.</p>
+        ${ui.sjPesan ? `<div class="callout warn"><strong>Belum bisa diterbitkan</strong>${esc(ui.sjPesan)}</div>` : ""}
+        <div class="grid-3 rekap-angka">
+          <div class="metric"><div class="nilai">${perlu}</div><div class="nama">Perlu Terbit SJ</div></div>
+          <div class="metric"><div class="nilai">${terbit}</div><div class="nama">SJ Terbit</div></div>
+          <div class="metric"><div class="nilai">${terkirim}</div><div class="nama">Sudah Terkirim</div></div>
+        </div>
+        ${baris.length === 0 ? `<p class="kosong">Belum ada antrean Surat Jalan pada ${esc(judulHari)}.</p>` : `
+          <div class="table-wrap">
+            <table class="ready-kirim sj-finance-tabel">
+              <thead>
+                <tr>
+                  <th>Waktu Request</th>
+                  <th>No NS & Produk</th>
+                  <th>Sales & Customer</th>
+                  <th>Detail Packing</th>
+                  <th>Penerima & Alamat</th>
+                  <th>Surat Jalan</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${baris.map((item) => `
+                  <tr>
+                    <td data-label="Waktu Request">${htmlWaktuKirim(item.requestIso)}</td>
+                    <td data-label="No NS & Produk">
+                      <div class="ready-produk">
+                        ${htmlFotoForecast({ noNs: item.ns, produk: item.produk, imageUrl: item.imageUrl })}
+                        <div>
+                          <strong class="kirim-ns">${esc(item.ns)}</strong>
+                          <div>${esc(item.produk || "Produk belum tercatat")}</div>
+                          ${item.statusSj === "perlu" ? `<span class="pill tunggu">Perlu Terbit SJ</span>` : ""}
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Sales & Customer">
+                      <div>${esc(item.namaRequestSales || item.sales || "-")}</div>
+                      <div class="catatan-kecil">${esc(item.customer || "-")}</div>
+                    </td>
+                    <td data-label="Detail Packing">
+                      <div><b>${esc(formatAngka(item.totalPack))} Pack</b> · ${esc(formatAngka(item.totalPcs))} Pcs</div>
+                      <div class="catatan-kecil">${esc(item.insheetTeks || "Insheet: tidak ada")}</div>
+                    </td>
+                    <td data-label="Penerima & Alamat">
+                      <div>${esc(item.kontak1 || item.penerima || "-")}${item.noHp1 ? ` · <span class="kirim-hp">${esc(item.noHp1)}</span>` : ""}</div>
+                      <div class="catatan-kecil">${esc(item.alamatKirim || "-")}</div>
+                    </td>
+                    <td data-label="Surat Jalan">${htmlAksiSuratJalan(item)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </section>
+    `;
+  }
+
   function htmlModalPengiriman() {
     if (!ui.aturNs) return "";
     return `
@@ -2681,7 +2923,7 @@
 
   function gambar() {
     const akar = document.getElementById("app");
-    akar.classList.toggle("lebar-kirim", ui.tab === "kirim");
+    akar.classList.toggle("lebar-kirim", ui.tab === "kirim" || ui.tab === "sj");
     const jejak = tangkapFokus();
     if (!ui.siap) {
       akar.innerHTML = `<p class="muted">Memuat data uji coba...</p>`;
@@ -2717,13 +2959,15 @@
         <button class="${ui.tab === "qc" ? "aktif" : ""}" data-aksi="tab" data-nilai="qc">2. Input QC${qcBerjalan ? ` (${qcBerjalan})` : ""}</button>
         <button class="${ui.tab === "packing" ? "aktif" : ""}" data-aksi="tab" data-nilai="packing">3. Input Packing${pkBerjalan ? ` (${pkBerjalan})` : ""}</button>
         <button class="${ui.tab === "ready" ? "aktif" : ""}" data-aksi="tab" data-nilai="ready">4. Ready Kirim</button>
-        <button class="${ui.tab === "kirim" ? "aktif" : ""}" data-aksi="tab" data-nilai="kirim">5. Pengiriman</button>
-        <button class="${ui.tab === "rekap" ? "aktif" : ""}" data-aksi="tab" data-nilai="rekap">6. Dashboard Rekap</button>
+        <button class="${ui.tab === "sj" ? "aktif" : ""}" data-aksi="tab" data-nilai="sj">5. Surat Jalan (Finance)</button>
+        <button class="${ui.tab === "kirim" ? "aktif" : ""}" data-aksi="tab" data-nilai="kirim">6. Pengiriman</button>
+        <button class="${ui.tab === "rekap" ? "aktif" : ""}" data-aksi="tab" data-nilai="rekap">7. Dashboard Rekap</button>
       </div>
       ${ui.tab === "absen" ? htmlAbsen() : ""}
       ${ui.tab === "qc" ? htmlSesi("QC") : ""}
       ${ui.tab === "packing" ? htmlSesi("Packing") : ""}
       ${ui.tab === "ready" ? htmlReadyKirim() : ""}
+      ${ui.tab === "sj" ? htmlSuratJalanFinance() : ""}
       ${ui.tab === "kirim" ? htmlPengiriman() : ""}
       ${ui.tab === "rekap" ? htmlRekap() : ""}
       ${htmlModalPengiriman()}
@@ -2886,6 +3130,30 @@
       gambar();
     } else if (aksi === "kirim-ekspor") {
       eksporKirimCsv();
+    } else if (aksi === "sj-hari-ini") {
+      pilihHariSj(hariIni());
+    } else if (aksi === "sj-kemarin") {
+      pilihHariSj(geserTanggal(hariIni(), -1));
+    } else if (aksi === "sj-semua") {
+      ui.sjSemua = true;
+      simpanPilihanSj();
+      gambar();
+    } else if (aksi === "sj-status") {
+      ui.sjStatus = tombol.getAttribute("data-nilai") || "Semua";
+      simpanPilihanSj();
+      gambar();
+    } else if (aksi === "sj-ekspor") {
+      eksporSjCsv();
+    } else if (aksi === "terbitkan-sj") {
+      terbitkanSj(tombol.getAttribute("data-ns"));
+    } else if (aksi === "edit-sj") {
+      ui.sjEditNs = tombol.getAttribute("data-ns") || "";
+      ui.sjPesan = "";
+      gambar();
+    } else if (aksi === "batal-edit-sj") {
+      ui.sjEditNs = "";
+      ui.sjPesan = "";
+      gambar();
     } else if (aksi === "rekap-hari-ini") {
       pilihHariRekap(hariIni());
     } else if (aksi === "rekap-kemarin") {
@@ -2948,6 +3216,14 @@
       if (el.value) pilihHariKirim(el.value);
       return;
     }
+    if (field === "sjTanggal") {
+      if (el.value) pilihHariSj(el.value);
+      return;
+    }
+    if (field && field.startsWith("sjDraft-")) {
+      ui.sjDraft[field.slice(8)] = el.value;
+      return;
+    }
     if (field === "aturRequest") {
       ui.aturRequest = el.checked;
       return;
@@ -2971,8 +3247,12 @@
   function onKetik(ev) {
     const barisPacking = catatBarisPacking(ev.target);
     const field = ev.target.getAttribute("data-field");
+    if (!barisPacking && field && field.startsWith("sjDraft-")) {
+      ui.sjDraft[field.slice(8)] = ev.target.value;
+      return;
+    }
     if (!barisPacking && field) ui[field] = ev.target.value;
-    if (field === "forecastCari" || field === "readyCari" || field === "kirimCari") {
+    if (field === "forecastCari" || field === "readyCari" || field === "kirimCari" || field === "sjCari") {
       gambar();
       return;
     }

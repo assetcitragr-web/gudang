@@ -725,6 +725,10 @@ table.ready-kirim { min-width: 920px; }
 table.ready-kirim th, table.ready-kirim td { padding: 12px; white-space: normal; vertical-align: top; }
 table.ready-kirim .hasil-packing { margin: 0; }
 table.ready-kirim .hasil-packing-judul { font-size: 13px; }
+table.sj-finance-tabel { min-width: 1120px; }
+table.sj-finance-tabel th { background: #1E293B; color: #fff; }
+.sj-form { display: grid; gap: 8px; min-width: 180px; }
+.sj-form input { min-height: 38px; }
 table.pengiriman-tabel { min-width: 1080px; }
 table.pengiriman-tabel th { background: #1E293B; color: #fff; }
 table.pengiriman-tabel th.tengah, table.pengiriman-tabel td.tengah { text-align: center; }
@@ -934,13 +938,21 @@ table.rekap-ringkas td { font-size: 15px; }
 .ready-kirim .btn.kecil { margin-top: 8px; }
 
 @media (max-width: 1100px) {
+  table.sj-finance-tabel,
   table.pengiriman-tabel { min-width: 0; }
+  table.sj-finance-tabel thead,
   table.pengiriman-tabel thead { display: none; }
+  table.sj-finance-tabel,
+  table.sj-finance-tabel tbody,
+  table.sj-finance-tabel tr,
+  table.sj-finance-tabel td,
   table.pengiriman-tabel,
   table.pengiriman-tabel tbody,
   table.pengiriman-tabel tr,
   table.pengiriman-tabel td { display: block; width: 100%; }
+  table.sj-finance-tabel tr,
   table.pengiriman-tabel tr { border-bottom: 8px solid var(--bg); }
+  table.sj-finance-tabel td::before,
   table.pengiriman-tabel td::before {
     content: attr(data-label);
     display: block;
@@ -951,7 +963,9 @@ table.rekap-ringkas td { font-size: 15px; }
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  table.pengiriman-tabel td.tengah, table.pengiriman-tabel .kirim-sj { text-align: left; justify-items: start; }
+  table.sj-finance-tabel .kirim-sj,
+  table.pengiriman-tabel td.tengah,
+  table.pengiriman-tabel .kirim-sj { text-align: left; justify-items: start; }
   .kirim-kontak { flex-wrap: wrap; }
 }
 
