@@ -214,6 +214,18 @@ const sjTerbit = normalisasiState({
   }],
 });
 assert(sjTerbit.pengiriman[0].statusSj === "terbit", "SJ yang sudah terbit harus berstatus terbit");
+const kirimAnggaran = normalisasiState({
+  pengiriman: [{
+    id: "150413",
+    noNs: "NS150413",
+    requestSales: true,
+    anggaranPacking: "47.000",
+    anggaranKirim: 150000,
+    realisasiOngkir: "25000",
+  }],
+});
+assert(kirimAnggaran.pengiriman[0].anggaranPacking === 47000, "anggaran packing harus dibaca sebagai angka Rupiah");
+assert(kirimAnggaran.pengiriman[0].anggaranKirim === 150000 && kirimAnggaran.pengiriman[0].realisasiOngkir === 25000, "anggaran kirim dan realisasi ongkir harus tersimpan");
 
 const sidik1 = sidikState(live);
 const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });

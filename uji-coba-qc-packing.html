@@ -804,6 +804,23 @@ table.pengiriman-tabel td:nth-child(4) { min-width: 340px; }
 .kartu-kirim-meta, .kartu-kirim-catatan { color: var(--muted); font-size: 13px; }
 .kartu-kirim-produk-nama { font-weight: 650; }
 .kartu-pack-baris { display: flex; justify-content: space-between; gap: 8px; color: #C2410C; font-weight: 700; }
+.kartu-anggaran {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.kartu-anggaran-baris {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.kartu-anggaran-baris.abu { color: #94A3B8; }
+.kartu-anggaran-baris.teal { color: #0F766E; }
+.kartu-anggaran-baris.teal.lebih,
+.anggaran-lebih { color: #DC2626; }
 table.rekap-ringkas { min-width: 0; }
 table.rekap-ringkas th, table.rekap-ringkas td { padding: 12px; white-space: normal; }
 table.rekap-ringkas td { font-size: 15px; }
@@ -1124,7 +1141,12 @@ table.rekap-ringkas td { font-size: 15px; }
     aturHp2: "",
     aturAlamat: "",
     aturCatatanAlamat: "",
+    aturAnggaranPacking: "",
+    aturAnggaranKirim: "",
+    aturRealisasiOngkir: "",
     aturPesan: "",
+    anggaranNs: "",
+    konfirmasiKirimNs: "",
     qcMode: "sendiri",
     pkMode: "sendiri",
     qcTim: ["Petugas QC 1 (Contoh)", "Petugas QC 2 (Contoh)"],
@@ -1336,6 +1358,26 @@ table.rekap-ringkas td { font-size: 15px; }
 
   function formatAngka(n) {
     return Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 });
+  }
+
+  function angkaAnggaran(nilai) {
+    if (nilai == null || nilai === "") return 0;
+    if (typeof nilai === "number") return Number.isFinite(nilai) ? Math.max(0, Math.round(nilai)) : 0;
+    const teks = String(nilai).trim();
+    if (!teks) return 0;
+    const bersih = teks.replace(/[^\d,-]/g, "").replace(/\./g, "").replace(",", ".");
+    const angka = Number(bersih);
+    return Number.isFinite(angka) ? Math.max(0, Math.round(angka)) : 0;
+  }
+
+  function teksRupiah(nilai) {
+    const n = Math.round(Number(nilai) || 0);
+    const abs = Math.abs(n).toLocaleString("id-ID");
+    return n < 0 ? `-Rp. ${abs}` : `Rp. ${abs}`;
+  }
+
+  function sisaOngkir(item) {
+    return angkaAnggaran(item && item.anggaranKirim) - angkaAnggaran(item && item.realisasiOngkir);
   }
 
   function anggotaSesi(s) {
@@ -3269,8 +3311,52 @@ table.rekap-ringkas td { font-size: 15px; }
     ui.aturHp2 = (catatan && catatan.noHp2) || "";
     ui.aturAlamat = (catatan && catatan.alamatKirim) || "";
     ui.aturCatatanAlamat = (catatan && catatan.catatanAlamat) || "";
+    ui.aturAnggaranPacking = catatan && catatan.anggaranPacking ? String(catatan.anggaranPacking) : "";
+    ui.aturAnggaranKirim = catatan && catatan.anggaranKirim ? String(catatan.anggaranKirim) : "";
+    ui.aturRealisasiOngkir = catatan && catatan.realisasiOngkir ? String(catatan.realisasiOngkir) : "";
     ui.aturPesan = "";
     gambar();
+  }
+
+  function bukaAnggaran(ns) {
+    const siap = daftarReadyKirim().find((item) => nsKunci(item.ns) === nsKunci(ns));
+    if (!siap) return;
+    const catatan = cariPengiriman(siap.ns);
+    ui.anggaranNs = siap.ns;
+    ui.aturAnggaranPacking = catatan && catatan.anggaranPacking ? String(catatan.anggaranPacking) : "";
+    ui.aturAnggaranKirim = catatan && catatan.anggaranKirim ? String(catatan.anggaranKirim) : "";
+    ui.aturRealisasiOngkir = catatan && catatan.realisasiOngkir ? String(catatan.realisasiOngkir) : "";
+    ui.aturPesan = "";
+    gambar();
+  }
+
+  function tutupAnggaran() {
+    ui.anggaranNs = "";
+    ui.aturPesan = "";
+    gambar();
+  }
+
+  function simpanAnggaran(ns) {
+    const nomor = tampilNs(ns || ui.anggaranNs || ui.konfirmasiKirimNs);
+    const catatan = cariPengiriman(nomor);
+    if (!catatan || !daftarReadyKirim().some((item) => nsKunci(item.ns) === nsKunci(nomor))) {
+      ui.aturPesan = "No NS ini belum Ready Kirim.";
+      gambar();
+      return false;
+    }
+    const sekarang = stempel();
+    data.pengiriman = daftarPengiriman().map((item) => (
+      item.id === catatan.id || nsKunci(item.noNs) === nsKunci(nomor)
+        ? {
+          ...item,
+          anggaranPacking: angkaAnggaran(ui.aturAnggaranPacking),
+          anggaranKirim: angkaAnggaran(ui.aturAnggaranKirim),
+          realisasiOngkir: angkaAnggaran(ui.aturRealisasiOngkir),
+          updatedAt: sekarang,
+        }
+        : item
+    ));
+    return true;
   }
 
   function tutupAturPengiriman() {
@@ -3310,6 +3396,9 @@ table.rekap-ringkas td { font-size: 15px; }
       noHp2: String(ui.aturHp2 || "").trim(),
       alamatKirim: String(ui.aturAlamat || "").trim(),
       catatanAlamat: String(ui.aturCatatanAlamat || "").trim(),
+      anggaranPacking: angkaAnggaran(ui.aturAnggaranPacking),
+      anggaranKirim: angkaAnggaran(ui.aturAnggaranKirim),
+      realisasiOngkir: angkaAnggaran(ui.aturRealisasiOngkir),
       statusKirim: tetapTerkirim ? "terkirim" : (siap ? "siap" : ""),
       statusSj: !requestSales ? "" : (tetapTerkirim ? "terkirim" : (siap ? "terbit" : "perlu")),
       requestIso: requestSales ? ((lama && lama.requestIso) || sekarang) : "",
@@ -3326,15 +3415,35 @@ table.rekap-ringkas td { font-size: 15px; }
     gambar();
   }
 
+  function bukaKonfirmasiKirim(ns) {
+    const catatan = cariPengiriman(ns);
+    if (!sjTerbit(catatan) || catatan.statusKirim === "terkirim") return;
+    ui.konfirmasiKirimNs = tampilNs(ns);
+    ui.aturAnggaranPacking = catatan.anggaranPacking ? String(catatan.anggaranPacking) : "";
+    ui.aturAnggaranKirim = catatan.anggaranKirim ? String(catatan.anggaranKirim) : "";
+    ui.aturRealisasiOngkir = catatan.realisasiOngkir ? String(catatan.realisasiOngkir) : "";
+    ui.aturPesan = "";
+    gambar();
+  }
+
+  function batalKonfirmasiKirim() {
+    ui.konfirmasiKirimNs = "";
+    ui.aturPesan = "";
+    gambar();
+  }
+
   function tandaiTerkirim(ns) {
     const catatan = cariPengiriman(ns);
     if (!sjTerbit(catatan) || catatan.statusKirim === "terkirim") return;
+    if (!simpanAnggaran(ns)) return;
     const sekarang = stempel();
     data.pengiriman = daftarPengiriman().map((item) => (
-      item.id === catatan.id
+      item.id === catatan.id || nsKunci(item.noNs) === nsKunci(ns)
         ? { ...item, statusKirim: "terkirim", statusSj: "terkirim", terkirimIso: sekarang, updatedAt: sekarang }
         : item
     ));
+    ui.konfirmasiKirimNs = "";
+    ui.aturPesan = "";
     simpan();
     gambar();
   }
@@ -3379,6 +3488,9 @@ table.rekap-ringkas td { font-size: 15px; }
           penerima: catatan.kontak1 || catatan.penerima || "",
           alamatKirim: catatan.alamatKirim || "",
           catatanAlamat: catatan.catatanAlamat || "",
+          anggaranPacking: angkaAnggaran(catatan.anggaranPacking),
+          anggaranKirim: angkaAnggaran(catatan.anggaranKirim),
+          realisasiOngkir: angkaAnggaran(catatan.realisasiOngkir),
           statusKirim,
           statusSj: terkirim ? "terkirim" : (adaSj ? "terbit" : "perlu"),
           requestIso: catatan.requestIso || catatan.updatedAt || "",
@@ -3418,7 +3530,7 @@ table.rekap-ringkas td { font-size: 15px; }
 
   function eksporKirimCsv() {
     const baris = kirimTampil();
-    const kepala = ["No Surat Jalan", "No NS", "Produk", "Sales", "Customer", "Penerima", "Alamat Kirim", "Jumlah Pack", "Total Pcs", "Status", "Waktu Kirim WIB"];
+    const kepala = ["No Surat Jalan", "No NS", "Produk", "Sales", "Customer", "Penerima", "Alamat Kirim", "Jumlah Pack", "Total Pcs", "Anggaran Packing", "Anggaran Kirim", "Realisasi Ongkir", "Sisa Ongkir", "Status", "Waktu Kirim WIB"];
     const isi = [kepala, ...baris.map((item) => [
       item.noSuratJalan || "Belum ada SJ",
       item.ns,
@@ -3429,6 +3541,10 @@ table.rekap-ringkas td { font-size: 15px; }
       item.alamatKirim,
       item.totalPack,
       item.totalPcs,
+      item.anggaranPacking,
+      item.anggaranKirim,
+      item.realisasiOngkir,
+      sisaOngkir(item),
       labelStatusKirim(item.statusKirim),
       item.statusKirim === "terkirim" ? `${teksTanggalPendek(tanggalWib(item.terkirimIso))} ${jamWib(item.terkirimIso)}` : "",
     ])];
@@ -3514,6 +3630,17 @@ table.rekap-ringkas td { font-size: 15px; }
         <div class="kartu-kirim-produk-nama">${esc(item.produk || "Produk belum tercatat")}</div>
         ${barisPack || `<div class="kartu-pack-baris"><span>Per Packing : -</span><strong>Total ${esc(formatAngka(item.totalPcs))} Pcs</strong></div>`}
         <div class="kartu-kirim-catatan">Catatan: ${esc(catatan || "-")}</div>
+        <div class="kartu-anggaran">
+          <div class="kartu-anggaran-baris abu">
+            <span>Ang. packing ${esc(teksRupiah(item.anggaranPacking))}</span>
+            <span>Ang. kirim ${esc(teksRupiah(item.anggaranKirim))}</span>
+          </div>
+          <div class="kartu-anggaran-baris teal${sisaOngkir(item) < 0 ? " lebih" : ""}">
+            <strong>Realisasi Ongkir: ${esc(teksRupiah(item.realisasiOngkir))}</strong>
+            <strong>Sisa Ongkir: ${esc(teksRupiah(sisaOngkir(item)))}</strong>
+          </div>
+        </div>
+        <button type="button" class="btn diam kecil" data-aksi="ubah-anggaran" data-ns="${esc(item.ns)}">Ubah Anggaran</button>
       </article>
     `;
   }
@@ -3538,7 +3665,7 @@ table.rekap-ringkas td { font-size: 15px; }
           <strong class="sj-judul">Surat Jalan</strong>
           <div>${esc(item.noSuratJalan)}</div>
           <div class="catatan-kecil">${esc(teksTanggalKirim(tanggalWib(item.sjIso)))} ${esc(jamDetikWib(item.sjIso))}</div>
-          <button type="button" class="btn utama kecil" data-aksi="tandai-terkirim" data-ns="${esc(item.ns)}">Tandai Terkirim</button>
+          <button type="button" class="btn utama kecil" data-aksi="konfirmasi-kirim" data-ns="${esc(item.ns)}">Tandai Terkirim</button>
         </div>
       `;
     }
@@ -3846,6 +3973,8 @@ table.rekap-ringkas td { font-size: 15px; }
                     <td data-label="Detail Packing">
                       <div><b>${esc(formatAngka(item.totalPack))} Pack</b> · ${esc(formatAngka(item.totalPcs))} Pcs</div>
                       <div class="catatan-kecil">${esc(item.insheetTeks || "Insheet: tidak ada")}</div>
+                      <div class="catatan-kecil">Ang. packing ${esc(teksRupiah(item.anggaranPacking))} · Ang. kirim ${esc(teksRupiah(item.anggaranKirim))}</div>
+                      <div class="catatan-kecil${sisaOngkir(item) < 0 ? " anggaran-lebih" : ""}">Sisa Ongkir ${esc(teksRupiah(sisaOngkir(item)))}</div>
                     </td>
                     <td data-label="Penerima & Alamat">
                       <div>${esc(item.kontak1 || item.penerima || "-")}${item.noHp1 ? ` · <span class="kirim-hp">${esc(item.noHp1)}</span>` : ""}</div>
@@ -3887,9 +4016,65 @@ table.rekap-ringkas td { font-size: 15px; }
           <input type="text" data-field="aturAlamat" value="${esc(ui.aturAlamat)}" placeholder="Opsional">
           <label class="field">Catatan Alamat Pengiriman</label>
           <input type="text" data-field="aturCatatanAlamat" value="${esc(ui.aturCatatanAlamat)}" placeholder="Opsional">
+          <label class="field">Anggaran Packing (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturAnggaranPacking" value="${esc(ui.aturAnggaranPacking)}" placeholder="Opsional, contoh 47000">
+          <label class="field">Anggaran Kirim (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturAnggaranKirim" value="${esc(ui.aturAnggaranKirim)}" placeholder="Opsional, contoh 150000">
+          <label class="field">Realisasi Ongkir (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturRealisasiOngkir" value="${esc(ui.aturRealisasiOngkir)}" placeholder="Opsional">
+          <p class="caption" data-sisa-ongkir>Sisa Ongkir: ${esc(teksRupiah(angkaAnggaran(ui.aturAnggaranKirim) - angkaAnggaran(ui.aturRealisasiOngkir)))}</p>
           <div class="grid-2" style="margin-top:14px">
             <button type="button" class="btn utama lebar" data-aksi="simpan-pengiriman">Simpan</button>
             <button type="button" class="btn diam lebar" data-aksi="batal-pengiriman">Batal</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function htmlModalAnggaran() {
+    if (!ui.anggaranNs) return "";
+    return `
+      <div class="modal-latar">
+        <div class="modal modal-kirim">
+          <h2>Ubah Anggaran</h2>
+          <p class="caption">${esc(ui.anggaranNs)}. Sisa Ongkir dihitung dari Anggaran Kirim dikurangi Realisasi Ongkir.</p>
+          ${ui.aturPesan ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(ui.aturPesan)}</div>` : ""}
+          <label class="field">Anggaran Packing (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturAnggaranPacking" value="${esc(ui.aturAnggaranPacking)}" placeholder="Opsional, contoh 47000">
+          <label class="field">Anggaran Kirim (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturAnggaranKirim" value="${esc(ui.aturAnggaranKirim)}" placeholder="Opsional, contoh 150000">
+          <label class="field">Realisasi Ongkir (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturRealisasiOngkir" value="${esc(ui.aturRealisasiOngkir)}" placeholder="Opsional">
+          <p class="caption" data-sisa-ongkir>Sisa Ongkir: ${esc(teksRupiah(angkaAnggaran(ui.aturAnggaranKirim) - angkaAnggaran(ui.aturRealisasiOngkir)))}</p>
+          <div class="grid-2" style="margin-top:14px">
+            <button type="button" class="btn utama lebar" data-aksi="simpan-anggaran">Simpan</button>
+            <button type="button" class="btn diam lebar" data-aksi="batal-anggaran">Batal</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function htmlModalKonfirmasiKirim() {
+    if (!ui.konfirmasiKirimNs) return "";
+    const catatan = cariPengiriman(ui.konfirmasiKirimNs);
+    return `
+      <div class="modal-latar">
+        <div class="modal modal-kirim">
+          <h2>Konfirmasi Pengiriman</h2>
+          <p class="caption">${esc(ui.konfirmasiKirimNs)} · SJ ${esc((catatan && catatan.noSuratJalan) || "-")}. Isi realisasi ongkir jika sudah diketahui, lalu tandai terkirim.</p>
+          ${ui.aturPesan ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(ui.aturPesan)}</div>` : ""}
+          <label class="field">Anggaran Packing (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturAnggaranPacking" value="${esc(ui.aturAnggaranPacking)}" placeholder="Opsional">
+          <label class="field">Anggaran Kirim (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturAnggaranKirim" value="${esc(ui.aturAnggaranKirim)}" placeholder="Opsional">
+          <label class="field">Realisasi Ongkir (Rp)</label>
+          <input type="text" inputmode="numeric" data-field="aturRealisasiOngkir" value="${esc(ui.aturRealisasiOngkir)}" placeholder="Opsional">
+          <p class="caption" data-sisa-ongkir>Sisa Ongkir: ${esc(teksRupiah(angkaAnggaran(ui.aturAnggaranKirim) - angkaAnggaran(ui.aturRealisasiOngkir)))}</p>
+          <div class="grid-2" style="margin-top:14px">
+            <button type="button" class="btn utama lebar" data-aksi="tandai-terkirim" data-ns="${esc(ui.konfirmasiKirimNs)}">Tandai Terkirim</button>
+            <button type="button" class="btn diam lebar" data-aksi="batal-konfirmasi-kirim">Batal</button>
           </div>
         </div>
       </div>
@@ -4050,6 +4235,8 @@ table.rekap-ringkas td { font-size: 15px; }
       ${ui.tab === "kirim" ? htmlPengiriman() : ""}
       ${ui.tab === "rekap" ? htmlRekap() : ""}
       ${htmlModalPengiriman()}
+      ${htmlModalAnggaran()}
+      ${htmlModalKonfirmasiKirim()}
       <div class="kaki">
         <span>${modeMandiri() ? "Penyimpanan di perangkat ini." : teksStatusSinkron()}</span>
         <button data-aksi="minta-hapus">Hapus data uji coba</button>
@@ -4193,8 +4380,23 @@ table.rekap-ringkas td { font-size: 15px; }
       simpanAturPengiriman();
     } else if (aksi === "batal-pengiriman") {
       tutupAturPengiriman();
+    } else if (aksi === "ubah-anggaran") {
+      bukaAnggaran(tombol.getAttribute("data-ns"));
+    } else if (aksi === "simpan-anggaran") {
+      if (simpanAnggaran(ui.anggaranNs)) {
+        ui.anggaranNs = "";
+        ui.aturPesan = "";
+        simpan();
+        gambar();
+      }
+    } else if (aksi === "batal-anggaran") {
+      tutupAnggaran();
+    } else if (aksi === "konfirmasi-kirim") {
+      bukaKonfirmasiKirim(tombol.getAttribute("data-ns"));
     } else if (aksi === "tandai-terkirim") {
-      tandaiTerkirim(tombol.getAttribute("data-ns"));
+      tandaiTerkirim(tombol.getAttribute("data-ns") || ui.konfirmasiKirimNs);
+    } else if (aksi === "batal-konfirmasi-kirim") {
+      batalKonfirmasiKirim();
     } else if (aksi === "kirim-hari-ini") {
       pilihHariKirim(hariIni());
     } else if (aksi === "kirim-kemarin") {
@@ -4334,6 +4536,10 @@ table.rekap-ringkas td { font-size: 15px; }
     if (field === "forecastCari" || field === "readyCari" || field === "kirimCari" || field === "sjCari") {
       gambar();
       return;
+    }
+    if (field === "aturAnggaranPacking" || field === "aturAnggaranKirim" || field === "aturRealisasiOngkir") {
+      const sisa = document.querySelector("[data-sisa-ongkir]");
+      if (sisa) sisa.textContent = `Sisa Ongkir: ${teksRupiah(angkaAnggaran(ui.aturAnggaranKirim) - angkaAnggaran(ui.aturRealisasiOngkir))}`;
     }
     if (barisPacking || field === "pkInsheetPack" || field === "pkInsheetIsi") {
       const ringkas = document.getElementById("ringkas-packing");

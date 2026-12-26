@@ -792,6 +792,23 @@ table.pengiriman-tabel td:nth-child(4) { min-width: 340px; }
 .kartu-kirim-meta, .kartu-kirim-catatan { color: var(--muted); font-size: 13px; }
 .kartu-kirim-produk-nama { font-weight: 650; }
 .kartu-pack-baris { display: flex; justify-content: space-between; gap: 8px; color: #C2410C; font-weight: 700; }
+.kartu-anggaran {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.kartu-anggaran-baris {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.kartu-anggaran-baris.abu { color: #94A3B8; }
+.kartu-anggaran-baris.teal { color: #0F766E; }
+.kartu-anggaran-baris.teal.lebih,
+.anggaran-lebih { color: #DC2626; }
 table.rekap-ringkas { min-width: 0; }
 table.rekap-ringkas th, table.rekap-ringkas td { padding: 12px; white-space: normal; }
 table.rekap-ringkas td { font-size: 15px; }
