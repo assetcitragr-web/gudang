@@ -2102,7 +2102,7 @@
               <tbody>
                 ${baris.map((item) => `
                   <tr>
-                    <td>
+                    <td data-label="Produk & NS">
                       <div class="ready-produk">
                         ${htmlFotoForecast({ noNs: item.ns, produk: item.produk, imageUrl: item.imageUrl })}
                         <div>
@@ -2112,21 +2112,21 @@
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Hasil QC">
                       ${item.selesaiQc ? `
                         <div><b>${esc(formatAngka(item.qcBagus))}</b> bagus · <b>${esc(formatAngka(item.qcReject))}</b> reject</div>
                         <div class="catatan-kecil">${esc(item.petugasQc || "-")}</div>
                         <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiQc))}</div>
                       ` : `<span class="catatan-kecil">Belum ada hasil QC</span>`}
                     </td>
-                    <td>
+                    <td data-label="Hasil Packing">
                       ${item.selesaiPacking ? `
                         ${htmlHasilPacking(item.itemPacking, item.insheetTeks)}
                         <div class="catatan-kecil">${esc(item.petugasPacking || "-")}</div>
                         <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiPacking))}</div>
                       ` : `<span class="catatan-kecil">${item.packingJalan ? "Packing sedang dikerjakan" : "Belum packing"}</span>`}
                     </td>
-                    <td><span class="pill ${item.status === "Ready Kirim" ? "ok" : "warn"}">${esc(item.status)}</span></td>
+                    <td data-label="Status"><span class="pill ${item.status === "Ready Kirim" ? "ok" : "warn"}">${esc(item.status)}</span></td>
                   </tr>
                 `).join("")}
               </tbody>

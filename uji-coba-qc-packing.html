@@ -884,6 +884,26 @@ table.rekap-ringkas td { font-size: 15px; }
   .kontrol-hari { align-items: stretch; }
 }
 
+@media (max-width: 760px) {
+  table.ready-kirim { min-width: 0; }
+  table.ready-kirim thead { display: none; }
+  table.ready-kirim,
+  table.ready-kirim tbody,
+  table.ready-kirim tr,
+  table.ready-kirim td { display: block; width: 100%; }
+  table.ready-kirim tr { border-bottom: 8px solid var(--bg); }
+  table.ready-kirim td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
 @media (max-width: 560px) {
   .tabs button {
     padding: 10px 8px;
@@ -894,6 +914,23 @@ table.rekap-ringkas td { font-size: 15px; }
     width: 100%;
     min-width: 0;
     flex-basis: 100%;
+  }
+  table.ready-kirim { min-width: 0; }
+  table.ready-kirim thead { display: none; }
+  table.ready-kirim,
+  table.ready-kirim tbody,
+  table.ready-kirim tr,
+  table.ready-kirim td { display: block; width: 100%; }
+  table.ready-kirim tr { border-bottom: 8px solid var(--bg); }
+  table.ready-kirim td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .kartu-barang { flex-direction: column; }
   .kartu-barang-grid { grid-template-columns: 1fr; }
@@ -3037,7 +3074,7 @@ table.rekap-ringkas td { font-size: 15px; }
               <tbody>
                 ${baris.map((item) => `
                   <tr>
-                    <td>
+                    <td data-label="Produk & NS">
                       <div class="ready-produk">
                         ${htmlFotoForecast({ noNs: item.ns, produk: item.produk, imageUrl: item.imageUrl })}
                         <div>
@@ -3047,21 +3084,21 @@ table.rekap-ringkas td { font-size: 15px; }
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Hasil QC">
                       ${item.selesaiQc ? `
                         <div><b>${esc(formatAngka(item.qcBagus))}</b> bagus · <b>${esc(formatAngka(item.qcReject))}</b> reject</div>
                         <div class="catatan-kecil">${esc(item.petugasQc || "-")}</div>
                         <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiQc))}</div>
                       ` : `<span class="catatan-kecil">Belum ada hasil QC</span>`}
                     </td>
-                    <td>
+                    <td data-label="Hasil Packing">
                       ${item.selesaiPacking ? `
                         ${htmlHasilPacking(item.itemPacking, item.insheetTeks)}
                         <div class="catatan-kecil">${esc(item.petugasPacking || "-")}</div>
                         <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiPacking))}</div>
                       ` : `<span class="catatan-kecil">${item.packingJalan ? "Packing sedang dikerjakan" : "Belum packing"}</span>`}
                     </td>
-                    <td><span class="pill ${item.status === "Ready Kirim" ? "ok" : "warn"}">${esc(item.status)}</span></td>
+                    <td data-label="Status"><span class="pill ${item.status === "Ready Kirim" ? "ok" : "warn"}">${esc(item.status)}</span></td>
                   </tr>
                 `).join("")}
               </tbody>
