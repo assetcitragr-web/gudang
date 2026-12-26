@@ -45,6 +45,7 @@ const urlProduksi = rapikanForecastItem({
   fileProductionEntryItem: "https://api.sistem.printhink.id/upload/fileProductionEntryItem/contoh foto.jpeg",
 });
 assert(urlProduksi.imageUrl.includes("fileProductionEntryItem/contoh%20foto.jpeg"), "fileProductionEntryItem harus terbaca");
+assert(rapikanForecastItem({ noNs: "NS150462", noPo: "12x14x7" }).nomorPo === "12x14x7", "nomor PO forecast harus terbaca");
 assert(FORECAST_BAWAAN.length === 5, "cadangan hari ini harus 5 barang");
 assert(FORECAST_BAWAAN.every((item) => item.imageUrl.includes("%20") && item.tanggalMasuk.startsWith("24 Des 2026")), "cadangan harus punya foto dan tanggal hari ini");
 assert(forecastAtauBawaan([]).length === 5, "daftar kosong harus memakai cadangan");

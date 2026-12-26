@@ -188,6 +188,21 @@ const kirimBaru = gabungState(denganKirim, {
   }],
 });
 assert(kirimBaru.pengiriman[0].statusKirim === "terkirim", "status terkirim yang lebih baru harus dipakai");
+const kirimKontak = normalisasiState({
+  pengiriman: [{
+    id: "150413",
+    noNs: "NS150413",
+    requestSales: true,
+    penerima: "Dina",
+    noHp1: "081382777211",
+    kontak2: "",
+    alamatKirim: "Jakarta",
+    catatanAlamat: "Titip satpam",
+    sjIso: "2026-12-26T06:10:52.000Z",
+  }],
+});
+assert(kirimKontak.pengiriman[0].kontak1 === "Dina" && kirimKontak.pengiriman[0].noHp1 === "081382777211", "kontak pengiriman harus tersimpan");
+assert(kirimKontak.pengiriman[0].catatanAlamat === "Titip satpam" && kirimKontak.pengiriman[0].sjIso === "2026-12-26T06:10:52.000Z", "catatan alamat dan jam SJ harus tersimpan");
 
 const sidik1 = sidikState(live);
 const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });

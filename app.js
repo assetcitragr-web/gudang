@@ -33,7 +33,11 @@
     aturNamaSales: "",
     aturSj: "",
     aturPenerima: "",
+    aturHp1: "",
+    aturKontak2: "",
+    aturHp2: "",
     aturAlamat: "",
+    aturCatatanAlamat: "",
     aturPesan: "",
     qcMode: "sendiri",
     pkMode: "sendiri",
@@ -1992,6 +1996,7 @@
           customer: ambil("customer"),
           sales: ambil("sales"),
           imageUrl: ambil("imageUrl") || (forecast ? urlGambarForecast(forecast) : ""),
+          nomorPo: (forecast && (forecast.nomorPo || forecast.noPo || forecast.nomor_po || forecast.no_po || forecast.po)) || "",
           qcBagus: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyBagus), 0),
           qcReject: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyReject), 0),
           petugasQc: Array.from(new Set(baris.qc.flatMap((s) => anggotaSesi(s)))).join(", "),
@@ -2172,8 +2177,12 @@
     ui.aturRequest = Boolean(catatan && catatan.requestSales);
     ui.aturNamaSales = (catatan && catatan.namaRequestSales) || siap.sales || "";
     ui.aturSj = (catatan && catatan.noSuratJalan) || "";
-    ui.aturPenerima = (catatan && catatan.penerima) || (forecast && forecast.penerima) || "";
+    ui.aturPenerima = (catatan && (catatan.kontak1 || catatan.penerima)) || (forecast && forecast.penerima) || "";
+    ui.aturHp1 = (catatan && catatan.noHp1) || "";
+    ui.aturKontak2 = (catatan && catatan.kontak2) || "";
+    ui.aturHp2 = (catatan && catatan.noHp2) || "";
     ui.aturAlamat = (catatan && catatan.alamatKirim) || "";
+    ui.aturCatatanAlamat = (catatan && catatan.catatanAlamat) || "";
     ui.aturPesan = "";
     gambar();
   }
@@ -2209,10 +2218,16 @@
       namaRequestSales: String(ui.aturNamaSales || "").trim(),
       noSuratJalan,
       penerima: String(ui.aturPenerima || "").trim(),
+      kontak1: String(ui.aturPenerima || "").trim(),
+      noHp1: String(ui.aturHp1 || "").trim(),
+      kontak2: String(ui.aturKontak2 || "").trim(),
+      noHp2: String(ui.aturHp2 || "").trim(),
       alamatKirim: String(ui.aturAlamat || "").trim(),
+      catatanAlamat: String(ui.aturCatatanAlamat || "").trim(),
       statusKirim: tetapTerkirim ? "terkirim" : (siap ? "siap" : ""),
       requestIso: requestSales ? ((lama && lama.requestIso) || sekarang) : "",
       siapIso: siap ? ((lama && lama.siapIso) || sekarang) : "",
+      sjIso: noSuratJalan ? ((lama && lama.noSuratJalan === noSuratJalan && lama.sjIso) || sekarang) : "",
       terkirimIso: tetapTerkirim ? (lama.terkirimIso || sekarang) : "",
       updatedAt: sekarang,
       sumber: "manual",
@@ -2270,11 +2285,18 @@
           ...barang,
           noSuratJalan: catatan.noSuratJalan || "",
           namaRequestSales: catatan.namaRequestSales || barang.sales || "",
-          penerima: catatan.penerima || "",
+          kontak1: catatan.kontak1 || catatan.penerima || "",
+          noHp1: catatan.noHp1 || "",
+          kontak2: catatan.kontak2 || "",
+          noHp2: catatan.noHp2 || "",
+          penerima: catatan.kontak1 || catatan.penerima || "",
           alamatKirim: catatan.alamatKirim || "",
+          catatanAlamat: catatan.catatanAlamat || "",
           statusKirim,
+          requestIso: catatan.requestIso || catatan.updatedAt || "",
+          sjIso: catatan.sjIso || catatan.siapIso || "",
           terkirimIso: catatan.terkirimIso || "",
-          tanggal: tanggalWib(acuanIso),
+          tanggal: tanggalWib(catatan.requestIso || acuanIso),
           urut: acuanIso || "",
         };
       })
@@ -2288,7 +2310,7 @@
     return daftarListPengiriman().filter((baris) => {
       if (!ui.kirimSemua && baris.tanggal !== hari) return false;
       if (!cari) return true;
-      const teks = `${baris.noSuratJalan} ${baris.ns} ${baris.namaRequestSales} ${baris.sales} ${baris.customer} ${baris.produk}`.toLocaleLowerCase("id-ID");
+      const teks = `${baris.noSuratJalan} ${baris.ns} ${baris.namaRequestSales} ${baris.sales} ${baris.customer} ${baris.produk} ${baris.kontak1} ${baris.noHp1} ${baris.kontak2} ${baris.noHp2} ${baris.alamatKirim} ${baris.catatanAlamat}`.toLocaleLowerCase("id-ID");
       return teks.includes(cari) || (kunciCari && nsKunci(baris.ns).includes(kunciCari));
     });
   }
@@ -2334,6 +2356,115 @@
     URL.revokeObjectURL(url);
   }
 
+  function jamDetikWib(nilai) {
+    const dasar = nilai ? new Date(nilai) : null;
+    if (!dasar || Number.isNaN(dasar.getTime())) return "";
+    const wib = new Date(dasar.getTime() + 7 * 60 * 60 * 1000);
+    return `${String(wib.getUTCHours()).padStart(2, "0")}:${String(wib.getUTCMinutes()).padStart(2, "0")}:${String(wib.getUTCSeconds()).padStart(2, "0")}`;
+  }
+
+  function teksTanggalKirim(ymd) {
+    const [tahun, bulan, tanggal] = String(ymd || "").split("-").map(Number);
+    if (!tahun || !bulan || !tanggal) return "-";
+    return `${tanggal} ${BULAN_PENDEK[bulan - 1]} ${tahun}`;
+  }
+
+  function htmlWaktuKirim(iso) {
+    const ymd = tanggalWib(iso);
+    const [tahun, bulan, tanggal] = String(ymd || "").split("-").map(Number);
+    const hari = tahun && bulan && tanggal ? HARI_PANJANG[new Date(Date.UTC(tahun, bulan - 1, tanggal)).getUTCDay()] : "-";
+    return `
+      <div class="kirim-waktu">
+        <div>${esc(hari)}</div>
+        <div>${esc(teksTanggalKirim(ymd))}</div>
+        <div class="kirim-jam">${esc(jamDetikWib(iso) || "-")}</div>
+      </div>
+    `;
+  }
+
+  function ikonOrang() {
+    return `<svg class="kirim-ikon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2.4" fill="currentColor"/><path d="M3.2 13.2c.6-2.4 2.4-3.6 4.8-3.6s4.2 1.2 4.8 3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+  }
+
+  function ikonTelepon() {
+    return `<svg class="kirim-ikon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.8h2.1l.8 2.2-1.3 1.1a8.2 8.2 0 0 0 3.9 3.9l1.1-1.3 2.2.8v2.1c0 .6-.5 1.1-1.1 1.1C6.4 13.7 2.3 9.6 2.3 3.9c0-.6.5-1.1 1.1-1.1z" fill="currentColor"/></svg>`;
+  }
+
+  function ikonLokasi() {
+    return `<svg class="kirim-ikon lokasi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6c-2.4 0-4.3 1.9-4.3 4.3 0 3.2 4.3 8.5 4.3 8.5s4.3-5.3 4.3-8.5c0-2.4-1.9-4.3-4.3-4.3zm0 5.8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" fill="currentColor"/></svg>`;
+  }
+
+  function htmlKontakKirim(label, nama, hp) {
+    return `
+      <div class="kirim-kontak">
+        <span class="kirim-kontak-label">${esc(label)} :</span>
+        ${ikonOrang()}
+        <span>${esc(nama || "-")}</span>
+        ${ikonTelepon()}
+        <span class="kirim-hp">${esc(hp || "-")}</span>
+      </div>
+    `;
+  }
+
+  function htmlKartuProdukKirim(item, nomor) {
+    const salesCustomer = `${item.namaRequestSales || item.sales || "-"} - ${item.customer || "-"}`;
+    const catatan = [item.insheetTeks, ...(item.itemPacking || []).map((baris) => baris.keterangan).filter(Boolean)].filter(Boolean).join(" · ");
+    const barisPack = (item.itemPacking || []).map((baris) => `
+      <div class="kartu-pack-baris">
+        <span>Per Packing : @${esc(formatAngka(baris.isiPerPack))} Pcs</span>
+        <strong>Total ${esc(formatAngka(baris.totalPcs))} Pcs</strong>
+      </div>
+    `).join("");
+    return `
+      <article class="kartu-kirim-produk">
+        <div class="kartu-kirim-atas">
+          <strong class="kirim-ns">${nomor}. ${esc(item.ns)}</strong>
+          <strong>${esc(formatAngka(item.totalPack))} Pack</strong>
+        </div>
+        <div class="kartu-kirim-meta">${esc(salesCustomer)}</div>
+        <div class="kartu-kirim-meta">Nomor PO : ${esc(item.nomorPo || "-")}</div>
+        <div class="kartu-kirim-produk-nama">${esc(item.produk || "Produk belum tercatat")}</div>
+        ${barisPack || `<div class="kartu-pack-baris"><span>Per Packing : -</span><strong>Total ${esc(formatAngka(item.totalPcs))} Pcs</strong></div>`}
+        <div class="kartu-kirim-catatan">Catatan: ${esc(catatan || "-")}</div>
+      </article>
+    `;
+  }
+
+  function htmlSuratJalanKirim(item) {
+    if (item.statusKirim === "terkirim") {
+      return `
+        <div class="kirim-sj">
+          <div class="sj-badge"><span>PDF</span></div>
+          <strong class="sj-judul">Surat Jalan</strong>
+          <div>${esc(item.noSuratJalan)}</div>
+          <div class="catatan-kecil">${esc(teksTanggalKirim(tanggalWib(item.sjIso)))} ${esc(jamDetikWib(item.sjIso))}</div>
+          <span class="pill ok">Terkirim</span>
+          <div class="catatan-kecil">${esc(teksTanggalKirim(tanggalWib(item.terkirimIso)))} ${esc(jamDetikWib(item.terkirimIso))} WIB</div>
+        </div>
+      `;
+    }
+    if (item.statusKirim === "siap") {
+      return `
+        <div class="kirim-sj">
+          <div class="sj-badge"><span>PDF</span></div>
+          <strong class="sj-judul">Surat Jalan</strong>
+          <div>${esc(item.noSuratJalan)}</div>
+          <div class="catatan-kecil">${esc(teksTanggalKirim(tanggalWib(item.sjIso)))} ${esc(jamDetikWib(item.sjIso))}</div>
+          <button type="button" class="btn utama kecil" data-aksi="tandai-terkirim" data-ns="${esc(item.ns)}">Tandai Terkirim</button>
+        </div>
+      `;
+    }
+    return `
+      <div class="kirim-sj">
+        <span class="pill tunggu">Menunggu SJ Finance</span>
+        <div class="catatan-kecil">Belum ada SJ</div>
+        <button type="button" class="btn diam kecil" data-aksi="atur-pengiriman" data-ns="${esc(item.ns)}">Input SJ Finance</button>
+        <button type="button" class="btn utama kecil" disabled>Tandai Terkirim</button>
+        <div class="catatan-kecil">Butuh SJ Finance</div>
+      </div>
+    `;
+  }
+
   function htmlPengiriman() {
     const hariAktif = tanggalKirimDipilih();
     const hariIniYmd = hariIni();
@@ -2346,22 +2477,26 @@
     const judulHari = ui.kirimSemua ? "Semua hari" : teksTanggal(hariAktif, false);
     return `
       <section class="bagian rekap-atas">
-        <div class="ready-filter">
+        <div class="ready-filter kirim-filter">
+          <input type="search" data-field="kirimCari" value="${esc(ui.kirimCari)}" placeholder="Cari NS, kontak, PIC, atau perusahaan" aria-label="Cari NS, kontak, PIC, atau perusahaan">
+          <label class="kirim-tanggal">
+            <span>Pilih Tanggal</span>
+            <input type="date" data-field="kirimTanggal" value="${esc(hariAktif)}" aria-label="Pilih Tanggal">
+          </label>
           <div class="seg kotak">
             <button class="${!ui.kirimSemua && hariAktif === hariIniYmd ? "aktif" : ""}" data-aksi="kirim-hari-ini">Hari ini</button>
             <button class="${!ui.kirimSemua && hariAktif === kemarin ? "aktif" : ""}" data-aksi="kirim-kemarin">Kemarin</button>
             <button class="${ui.kirimSemua ? "aktif" : ""}" data-aksi="kirim-semua">Semua</button>
           </div>
-          <input type="date" data-field="kirimTanggal" value="${esc(hariAktif)}" aria-label="Pilih tanggal Pengiriman">
           <div class="seg kotak">
             <button class="${ui.kirimStatus === "Semua" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Semua">Semua</button>
             <button class="${ui.kirimStatus === "Menunggu SJ Finance" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Menunggu SJ Finance">Menunggu SJ Finance</button>
             <button class="${ui.kirimStatus === "Siap Dikirim" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Siap Dikirim">Siap Dikirim</button>
             <button class="${ui.kirimStatus === "Terkirim" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Terkirim">Terkirim</button>
           </div>
-          <input type="search" data-field="kirimCari" value="${esc(ui.kirimCari)}" placeholder="Cari No SJ, No NS, Sales, atau Customer" aria-label="Cari Pengiriman">
           <button type="button" class="btn utama kecil" data-aksi="kirim-ekspor">Export CSV</button>
         </div>
+        <p class="kirim-ringkas">Menunggu SJ Finance <strong>${menunggu}</strong> · Siap Dikirim <strong>${siap}</strong> · Terkirim <strong>${terkirim}</strong></p>
       </section>
       <section class="bagian rekap-ringkas-bagian">
         <h2>Pengiriman</h2>
@@ -2369,50 +2504,33 @@
         <div class="grid-3 rekap-angka">
           <div class="metric"><div class="nilai">${menunggu}</div><div class="nama">Menunggu SJ Finance</div></div>
           <div class="metric"><div class="nilai">${siap}</div><div class="nama">Siap Dikirim</div></div>
-          <div class="metric"><div class="nilai">${terkirim}</div><div class="nama">Sudah Terkirim</div></div>
+          <div class="metric"><div class="nilai">${terkirim}</div><div class="nama">Terkirim</div></div>
         </div>
         ${baris.length === 0 ? `<p class="kosong">Belum ada pengiriman pada ${esc(judulHari)}.</p>` : `
           <div class="table-wrap">
             <table class="ready-kirim pengiriman-tabel">
               <thead>
                 <tr>
-                  <th>Surat Jalan</th>
-                  <th>No NS & Produk</th>
-                  <th>Sales & Customer</th>
-                  <th>Penerima & Alamat</th>
-                  <th>Packing</th>
-                  <th>Status</th>
+                  <th>Waktu</th>
+                  <th>Penerima & Alamat Kirim</th>
+                  <th class="tengah">Surat Jalan</th>
+                  <th>Pengiriman Produk</th>
                 </tr>
               </thead>
               <tbody>
-                ${baris.map((item) => `
+                ${baris.map((item, indeks) => `
                   <tr>
-                    <td data-label="Surat Jalan">${item.noSuratJalan ? `<strong>${esc(item.noSuratJalan)}</strong><div class="catatan-kecil">Finance</div>` : `<strong>Belum ada SJ</strong><div class="catatan-kecil">Menunggu Finance</div>`}</td>
-                    <td data-label="No NS & Produk">
-                      <div class="ready-produk">
-                        ${htmlFotoForecast({ noNs: item.ns, produk: item.produk, imageUrl: item.imageUrl })}
-                        <div>
-                          <strong>${esc(item.ns)}</strong>
-                          <div>${esc(item.produk || "Produk belum tercatat")}</div>
-                        </div>
-                      </div>
+                    <td data-label="Waktu">${htmlWaktuKirim(item.requestIso)}</td>
+                    <td data-label="Penerima & Alamat Kirim">
+                      ${htmlKontakKirim("Kontak 1", item.kontak1, item.noHp1)}
+                      ${htmlKontakKirim("Kontak 2", item.kontak2, item.noHp2)}
+                      <div class="kirim-alamat-label">Alamat Pengiriman</div>
+                      <div class="kirim-alamat">${ikonLokasi()}<span>${esc(item.alamatKirim || "-")}</span></div>
+                      <div class="kirim-catatan-label">Catatan Alamat Pengiriman</div>
+                      <div>${esc(item.catatanAlamat || "-")}</div>
                     </td>
-                    <td data-label="Sales & Customer">
-                      <div>${esc(item.namaRequestSales || item.sales || "-")}</div>
-                      <div class="catatan-kecil">${esc(item.customer || "-")}</div>
-                    </td>
-                    <td data-label="Penerima & Alamat">
-                      <div>${esc(item.penerima || "-")}</div>
-                      <div class="catatan-kecil">${esc(item.alamatKirim || "-")}</div>
-                    </td>
-                    <td data-label="Packing">${esc(formatAngka(item.totalPack))} Pack · ${esc(formatAngka(item.totalPcs))} Pcs</td>
-                    <td data-label="Status">
-                      ${item.statusKirim === "terkirim"
-                        ? `<span class="pill ok">Terkirim</span><div class="catatan-kecil">${esc(teksTanggalPendek(tanggalWib(item.terkirimIso)))} · ${esc(jamWib(item.terkirimIso))} WIB</div>`
-                        : item.statusKirim === "siap"
-                          ? `<span class="pill jalan">Siap Dikirim</span><div style="margin-top:8px"><button type="button" class="btn utama kecil" data-aksi="tandai-terkirim" data-ns="${esc(item.ns)}">Tandai Terkirim</button></div>`
-                          : `<span class="pill warn">Menunggu SJ Finance</span><div class="catatan-kecil">Butuh SJ Finance</div><div class="aksi-kirim"><button type="button" class="btn utama kecil" disabled>Tandai Terkirim</button><button type="button" class="btn diam kecil" data-aksi="atur-pengiriman" data-ns="${esc(item.ns)}">Input SJ Finance</button></div>`}
-                    </td>
+                    <td data-label="Surat Jalan" class="tengah">${htmlSuratJalanKirim(item)}</td>
+                    <td data-label="Pengiriman Produk">${htmlKartuProdukKirim(item, indeks + 1)}</td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -2436,10 +2554,18 @@
           <input type="text" data-field="aturNamaSales" value="${esc(ui.aturNamaSales)}" placeholder="Nama Sales yang request">
           <label class="field">No Surat Jalan (Finance)</label>
           <input type="text" data-field="aturSj" value="${esc(ui.aturSj)}" placeholder="Contoh: SJ-2026-001">
-          <label class="field">Penerima</label>
-          <input type="text" data-field="aturPenerima" value="${esc(ui.aturPenerima)}" placeholder="Opsional">
-          <label class="field">Alamat Kirim</label>
+          <label class="field">Kontak 1</label>
+          <input type="text" data-field="aturPenerima" value="${esc(ui.aturPenerima)}" placeholder="Nama kontak, opsional">
+          <label class="field">No HP Kontak 1</label>
+          <input type="text" data-field="aturHp1" value="${esc(ui.aturHp1)}" placeholder="Opsional">
+          <label class="field">Kontak 2</label>
+          <input type="text" data-field="aturKontak2" value="${esc(ui.aturKontak2)}" placeholder="Opsional">
+          <label class="field">No HP Kontak 2</label>
+          <input type="text" data-field="aturHp2" value="${esc(ui.aturHp2)}" placeholder="Opsional">
+          <label class="field">Alamat Pengiriman</label>
           <input type="text" data-field="aturAlamat" value="${esc(ui.aturAlamat)}" placeholder="Opsional">
+          <label class="field">Catatan Alamat Pengiriman</label>
+          <input type="text" data-field="aturCatatanAlamat" value="${esc(ui.aturCatatanAlamat)}" placeholder="Opsional">
           <div class="grid-2" style="margin-top:14px">
             <button type="button" class="btn utama lebar" data-aksi="simpan-pengiriman">Simpan</button>
             <button type="button" class="btn diam lebar" data-aksi="batal-pengiriman">Batal</button>
@@ -2555,6 +2681,7 @@
 
   function gambar() {
     const akar = document.getElementById("app");
+    akar.classList.toggle("lebar-kirim", ui.tab === "kirim");
     const jejak = tangkapFokus();
     if (!ui.siap) {
       akar.innerHTML = `<p class="muted">Memuat data uji coba...</p>`;
