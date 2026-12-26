@@ -27,6 +27,7 @@
     kirimSemua: sessionStorage.getItem("qc-packing-kirim-semua") === "1",
     kirimTanggal: sessionStorage.getItem("qc-packing-kirim-tanggal") || "",
     kirimCari: "",
+    kirimStatus: sessionStorage.getItem("qc-packing-kirim-status") || "Semua",
     aturNs: "",
     aturRequest: false,
     aturNamaSales: "",
@@ -2150,10 +2151,15 @@
     return Boolean(catatan && catatan.requestSales && String(catatan.noSuratJalan || "").trim());
   }
 
+  function requestSalesAktif(catatan) {
+    return Boolean(catatan && catatan.requestSales);
+  }
+
   function badgePengiriman(ns) {
     const catatan = cariPengiriman(ns);
     if (catatan && catatan.statusKirim === "terkirim" && sjTerbit(catatan)) return `<div class="badge-baris"><span class="pill ok">Terkirim</span></div>`;
     if (sjTerbit(catatan)) return `<div class="badge-baris"><span class="pill jalan">SJ Terbit</span></div>`;
+    if (requestSalesAktif(catatan)) return `<div class="badge-baris"><span class="pill warn">Request Sales (Menunggu SJ)</span></div>`;
     return "";
   }
 
@@ -2205,6 +2211,7 @@
       penerima: String(ui.aturPenerima || "").trim(),
       alamatKirim: String(ui.aturAlamat || "").trim(),
       statusKirim: tetapTerkirim ? "terkirim" : (siap ? "siap" : ""),
+      requestIso: requestSales ? ((lama && lama.requestIso) || sekarang) : "",
       siapIso: siap ? ((lama && lama.siapIso) || sekarang) : "",
       terkirimIso: tetapTerkirim ? (lama.terkirimIso || sekarang) : "",
       updatedAt: sekarang,
@@ -2237,6 +2244,7 @@
   function simpanPilihanKirim() {
     sessionStorage.setItem("qc-packing-kirim-semua", ui.kirimSemua ? "1" : "0");
     sessionStorage.setItem("qc-packing-kirim-tanggal", tanggalKirimDipilih());
+    sessionStorage.setItem("qc-packing-kirim-status", ui.kirimStatus);
   }
 
   function pilihHariKirim(ymd) {
@@ -2249,18 +2257,22 @@
   function daftarListPengiriman() {
     const siap = new Map(daftarReadyKirim().map((item) => [nsKunci(item.ns), item]));
     return daftarPengiriman()
-      .filter((catatan) => sjTerbit(catatan) && siap.has(nsKunci(catatan.noNs)))
+      .filter((catatan) => requestSalesAktif(catatan) && siap.has(nsKunci(catatan.noNs)))
       .map((catatan) => {
         const barang = siap.get(nsKunci(catatan.noNs));
-        const terkirim = catatan.statusKirim === "terkirim";
-        const acuanIso = terkirim ? (catatan.terkirimIso || catatan.updatedAt) : (catatan.siapIso || catatan.updatedAt);
+        const adaSj = Boolean(String(catatan.noSuratJalan || "").trim());
+        const terkirim = catatan.statusKirim === "terkirim" && adaSj;
+        const statusKirim = terkirim ? "terkirim" : (adaSj ? "siap" : "menunggu");
+        const acuanIso = terkirim
+          ? (catatan.terkirimIso || catatan.updatedAt)
+          : (adaSj ? (catatan.siapIso || catatan.updatedAt) : (catatan.requestIso || catatan.updatedAt));
         return {
           ...barang,
-          noSuratJalan: catatan.noSuratJalan,
+          noSuratJalan: catatan.noSuratJalan || "",
           namaRequestSales: catatan.namaRequestSales || barang.sales || "",
           penerima: catatan.penerima || "",
           alamatKirim: catatan.alamatKirim || "",
-          statusKirim: terkirim ? "terkirim" : "siap",
+          statusKirim,
           terkirimIso: catatan.terkirimIso || "",
           tanggal: tanggalWib(acuanIso),
           urut: acuanIso || "",
@@ -2269,7 +2281,7 @@
       .sort((a, b) => String(b.urut).localeCompare(String(a.urut)) || a.ns.localeCompare(b.ns));
   }
 
-  function kirimTampil() {
+  function kirimDasar() {
     const hari = tanggalKirimDipilih();
     const cari = ui.kirimCari.trim().toLocaleLowerCase("id-ID");
     const kunciCari = nsKunci(cari);
@@ -2281,11 +2293,24 @@
     });
   }
 
+  function labelStatusKirim(status) {
+    if (status === "terkirim") return "Terkirim";
+    if (status === "siap") return "Siap Dikirim";
+    return "Menunggu SJ Finance";
+  }
+
+  function kirimTampil() {
+    return kirimDasar().filter((baris) => {
+      if (ui.kirimStatus === "Semua") return true;
+      return labelStatusKirim(baris.statusKirim) === ui.kirimStatus;
+    });
+  }
+
   function eksporKirimCsv() {
     const baris = kirimTampil();
     const kepala = ["No Surat Jalan", "No NS", "Produk", "Sales", "Customer", "Penerima", "Alamat Kirim", "Jumlah Pack", "Total Pcs", "Status", "Waktu Kirim WIB"];
     const isi = [kepala, ...baris.map((item) => [
-      item.noSuratJalan,
+      item.noSuratJalan || "Belum ada SJ",
       item.ns,
       item.produk,
       item.namaRequestSales || item.sales,
@@ -2294,7 +2319,7 @@
       item.alamatKirim,
       item.totalPack,
       item.totalPcs,
-      item.statusKirim === "terkirim" ? "Terkirim" : "Siap Dikirim",
+      labelStatusKirim(item.statusKirim),
       item.statusKirim === "terkirim" ? `${teksTanggalPendek(tanggalWib(item.terkirimIso))} ${jamWib(item.terkirimIso)}` : "",
     ])];
     const csv = `\uFEFF${isi.map((kolom) => kolom.map((sel) => `"${String(sel ?? "").replace(/"/g, '""')}"`).join(",")).join("\n")}`;
@@ -2313,9 +2338,11 @@
     const hariAktif = tanggalKirimDipilih();
     const hariIniYmd = hariIni();
     const kemarin = geserTanggal(hariIniYmd, -1);
+    const dasar = kirimDasar();
     const baris = kirimTampil();
-    const siap = baris.filter((item) => item.statusKirim !== "terkirim").length;
-    const terkirim = baris.filter((item) => item.statusKirim === "terkirim").length;
+    const menunggu = dasar.filter((item) => item.statusKirim === "menunggu").length;
+    const siap = dasar.filter((item) => item.statusKirim === "siap").length;
+    const terkirim = dasar.filter((item) => item.statusKirim === "terkirim").length;
     const judulHari = ui.kirimSemua ? "Semua hari" : teksTanggal(hariAktif, false);
     return `
       <section class="bagian rekap-atas">
@@ -2326,14 +2353,21 @@
             <button class="${ui.kirimSemua ? "aktif" : ""}" data-aksi="kirim-semua">Semua</button>
           </div>
           <input type="date" data-field="kirimTanggal" value="${esc(hariAktif)}" aria-label="Pilih tanggal Pengiriman">
+          <div class="seg kotak">
+            <button class="${ui.kirimStatus === "Semua" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Semua">Semua</button>
+            <button class="${ui.kirimStatus === "Menunggu SJ Finance" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Menunggu SJ Finance">Menunggu SJ Finance</button>
+            <button class="${ui.kirimStatus === "Siap Dikirim" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Siap Dikirim">Siap Dikirim</button>
+            <button class="${ui.kirimStatus === "Terkirim" ? "aktif" : ""}" data-aksi="kirim-status" data-nilai="Terkirim">Terkirim</button>
+          </div>
           <input type="search" data-field="kirimCari" value="${esc(ui.kirimCari)}" placeholder="Cari No SJ, No NS, Sales, atau Customer" aria-label="Cari Pengiriman">
           <button type="button" class="btn utama kecil" data-aksi="kirim-ekspor">Export CSV</button>
         </div>
       </section>
       <section class="bagian rekap-ringkas-bagian">
         <h2>Pengiriman</h2>
-        <p class="caption">Daftar ini hanya berisi No NS yang sudah di-request Sales dan sudah punya Nomor Surat Jalan dari Finance. Barang yang belum memenuhi kedua syarat itu tidak tampil di sini.</p>
-        <div class="grid-2 rekap-angka">
+        <p class="caption">Daftar ini berisi No NS yang sudah Ready Kirim dan sudah di-request Sales, termasuk yang masih menunggu Surat Jalan dari Finance. Tombol Tandai Terkirim baru bisa diklik setelah No Surat Jalan Finance terisi.</p>
+        <div class="grid-3 rekap-angka">
+          <div class="metric"><div class="nilai">${menunggu}</div><div class="nama">Menunggu SJ Finance</div></div>
           <div class="metric"><div class="nilai">${siap}</div><div class="nama">Siap Dikirim</div></div>
           <div class="metric"><div class="nilai">${terkirim}</div><div class="nama">Sudah Terkirim</div></div>
         </div>
@@ -2353,7 +2387,7 @@
               <tbody>
                 ${baris.map((item) => `
                   <tr>
-                    <td data-label="Surat Jalan"><strong>${esc(item.noSuratJalan)}</strong><div class="catatan-kecil">Finance</div></td>
+                    <td data-label="Surat Jalan">${item.noSuratJalan ? `<strong>${esc(item.noSuratJalan)}</strong><div class="catatan-kecil">Finance</div>` : `<strong>Belum ada SJ</strong><div class="catatan-kecil">Menunggu Finance</div>`}</td>
                     <td data-label="No NS & Produk">
                       <div class="ready-produk">
                         ${htmlFotoForecast({ noNs: item.ns, produk: item.produk, imageUrl: item.imageUrl })}
@@ -2375,7 +2409,9 @@
                     <td data-label="Status">
                       ${item.statusKirim === "terkirim"
                         ? `<span class="pill ok">Terkirim</span><div class="catatan-kecil">${esc(teksTanggalPendek(tanggalWib(item.terkirimIso)))} · ${esc(jamWib(item.terkirimIso))} WIB</div>`
-                        : `<span class="pill jalan">Siap Dikirim</span><div style="margin-top:8px"><button type="button" class="btn utama kecil" data-aksi="tandai-terkirim" data-ns="${esc(item.ns)}">Tandai Terkirim</button></div>`}
+                        : item.statusKirim === "siap"
+                          ? `<span class="pill jalan">Siap Dikirim</span><div style="margin-top:8px"><button type="button" class="btn utama kecil" data-aksi="tandai-terkirim" data-ns="${esc(item.ns)}">Tandai Terkirim</button></div>`
+                          : `<span class="pill warn">Menunggu SJ Finance</span><div class="catatan-kecil">Butuh SJ Finance</div><div class="aksi-kirim"><button type="button" class="btn utama kecil" disabled>Tandai Terkirim</button><button type="button" class="btn diam kecil" data-aksi="atur-pengiriman" data-ns="${esc(item.ns)}">Input SJ Finance</button></div>`}
                     </td>
                   </tr>
                 `).join("")}
@@ -2393,7 +2429,7 @@
       <div class="modal-latar">
         <div class="modal modal-kirim">
           <h2>Atur Pengiriman</h2>
-          <p class="caption">${esc(ui.aturNs)} masuk ke tab Pengiriman setelah Request Sales aktif dan No Surat Jalan Finance terisi.</p>
+          <p class="caption">${esc(ui.aturNs)} langsung masuk ke tab Pengiriman setelah Request Sales aktif. No Surat Jalan Finance boleh diisi belakangan. Tombol Tandai Terkirim baru aktif setelah SJ terisi.</p>
           ${ui.aturPesan ? `<div class="callout warn"><strong>Belum bisa disimpan</strong>${esc(ui.aturPesan)}</div>` : ""}
           <label class="saklar"><input type="checkbox" data-field="aturRequest" ${ui.aturRequest ? "checked" : ""}><span class="rel"></span><span>Request Sales</span></label>
           <label class="field">Nama Sales</label>
@@ -2715,6 +2751,10 @@
       pilihHariKirim(geserTanggal(hariIni(), -1));
     } else if (aksi === "kirim-semua") {
       ui.kirimSemua = true;
+      simpanPilihanKirim();
+      gambar();
+    } else if (aksi === "kirim-status") {
+      ui.kirimStatus = tombol.getAttribute("data-nilai") || "Semua";
       simpanPilihanKirim();
       gambar();
     } else if (aksi === "kirim-ekspor") {

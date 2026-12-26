@@ -252,6 +252,8 @@ textarea { min-height: 88px; resize: vertical; }
 .btn.diam { background: #F1F5F9; color: var(--ink); }
 .btn.lebar { width: 100%; }
 .btn.kecil { min-height: 38px; padding: 8px 12px; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.aksi-kirim { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .aksi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .baris-tombol { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
