@@ -862,6 +862,9 @@ table.rekap-ringkas td { font-size: 15px; }
   padding: 20px;
   width: min(460px, 100%);
 }
+.modal-kirim { width: min(520px, 100%); }
+.modal-kirim .field { margin-top: 10px; }
+.ready-kirim .btn.kecil { margin-top: 8px; }
 
 @media (max-width: 900px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }

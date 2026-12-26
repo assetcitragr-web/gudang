@@ -160,6 +160,35 @@ const forecastBaru = gabungState(denganForecast, {
 assert(forecastBaru.forecastBarangMasuk[0].noNs === "NS150314", "forecast yang lebih baru harus dipakai");
 assert(forecastBaru.sesi.some((s) => s.id === "QC-1"), "pembaruan forecast tidak boleh menghapus sesi");
 
+const denganKirim = gabungState(
+  {
+    ...live,
+    pengiriman: [{
+      id: "150413",
+      noNs: "NS150413",
+      requestSales: true,
+      namaRequestSales: "Deva Utami",
+      noSuratJalan: "SJ-001",
+      updatedAt: "2026-12-26T03:00:00.000Z",
+    }],
+  },
+  { ...live, orang: live.orang, sesi: live.sesi }
+);
+assert(denganKirim.pengiriman.length === 1 && denganKirim.pengiriman[0].noSuratJalan === "SJ-001", "data pengiriman lama harus tetap ada kalau klien tidak mengirimnya");
+const kirimBaru = gabungState(denganKirim, {
+  ...denganKirim,
+  pengiriman: [{
+    id: "150413",
+    noNs: "NS150413",
+    requestSales: true,
+    noSuratJalan: "SJ-001",
+    statusKirim: "terkirim",
+    terkirimIso: "2026-12-26T04:00:00.000Z",
+    updatedAt: "2026-12-26T04:00:00.000Z",
+  }],
+});
+assert(kirimBaru.pengiriman[0].statusKirim === "terkirim", "status terkirim yang lebih baru harus dipakai");
+
 const sidik1 = sidikState(live);
 const sidik2 = sidikState({ ...live, revision: 9, updatedAt: "2026-12-23T09:00:00.000Z" });
 assert(sidik1 === sidik2, "sidik tidak boleh bergantung pada revision atau jam server");
