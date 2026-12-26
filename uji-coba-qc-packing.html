@@ -708,6 +708,31 @@ tr.detail td { background: #F8FAFC; color: #334155; }
 .absen-ringkas { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 .catatan-kecil { color: var(--muted); font-size: 13px; margin-top: 3px; font-weight: 500; }
 .badge-baris { display: flex; flex-wrap: wrap; gap: 6px; }
+.ready-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ready-filter input[type="date"] {
+  width: auto;
+  min-width: 148px;
+}
+.ready-filter input[type="search"] {
+  flex: 1 1 220px;
+  min-width: 180px;
+  width: auto;
+}
+.ready-produk {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 220px;
+}
+table.ready-kirim { min-width: 920px; }
+table.ready-kirim th, table.ready-kirim td { padding: 12px; white-space: normal; vertical-align: top; }
+table.ready-kirim .hasil-packing { margin: 0; }
+table.ready-kirim .hasil-packing-judul { font-size: 13px; }
 table.rekap-ringkas { min-width: 0; }
 table.rekap-ringkas th, table.rekap-ringkas td { padding: 12px; white-space: normal; }
 table.rekap-ringkas td { font-size: 15px; }
@@ -864,6 +889,12 @@ table.rekap-ringkas td { font-size: 15px; }
     padding: 10px 8px;
     font-size: 13px;
   }
+  .ready-filter input[type="search"],
+  .ready-filter input[type="date"] {
+    width: 100%;
+    min-width: 0;
+    flex-basis: 100%;
+  }
   .kartu-barang { flex-direction: column; }
   .kartu-barang-grid { grid-template-columns: 1fr; }
   .forecast-kepala { align-items: stretch; }
@@ -925,6 +956,10 @@ table.rekap-ringkas td { font-size: 15px; }
     rekapBagian: sessionStorage.getItem("qc-packing-rekap-bagian") === "ns" ? "ns" : "orang",
     rekapSemua: sessionStorage.getItem("qc-packing-rekap-semua") === "1",
     rekapTanggal: sessionStorage.getItem("qc-packing-rekap-tanggal") || "",
+    readySemua: sessionStorage.getItem("qc-packing-ready-semua") === "1",
+    readyTanggal: sessionStorage.getItem("qc-packing-ready-tanggal") || "",
+    readyStatus: sessionStorage.getItem("qc-packing-ready-status") || "Semua",
+    readyCari: "",
     qcMode: "sendiri",
     pkMode: "sendiri",
     qcTim: ["Petugas QC 1 (Contoh)", "Petugas QC 2 (Contoh)"],
@@ -1782,6 +1817,7 @@ table.rekap-ringkas td { font-size: 15px; }
       insheetQty: "",
       produk: "",
       customer: "",
+      sales: "",
       imageUrl: "",
       status: "berjalan",
       holds: [],
@@ -1791,6 +1827,7 @@ table.rekap-ringkas td { font-size: 15px; }
     if (forecastDipilih && nsKunci(forecastDipilih.noNs) === nsKunci(nsBersih)) {
       baru.produk = forecastDipilih.produk || "";
       baru.customer = forecastDipilih.customer || "";
+      baru.sales = forecastDipilih.sales || "";
       baru.imageUrl = urlGambarForecast(forecastDipilih);
     }
     data.sesi = [baru, ...data.sesi];
@@ -2051,9 +2088,9 @@ table.rekap-ringkas td { font-size: 15px; }
       : " Insheet: tidak ada.";
     const catatan = target
       ? tim === "Packing"
-        ? `Selesai pukul ${selesai}: ${target.nama}, NS ${target.ns}, Total ${formatAngka(totalPackSelesai)} Pack (${formatAngka(hasilPack)} Pcs).${catatanInsheet} Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar Packing dan masuk ke Dashboard Rekap.`
-        : `Selesai pukul ${selesai}: ${target.nama}, NS ${target.ns}, qty bagus ${formatAngka(angka(bagus))} pcs, qty reject ${formatAngka(angka(reject))} pcs. Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar ${tim} dan masuk ke Dashboard Rekap.`
-      : "Sesi selesai dan sudah masuk ke Dashboard Rekap.";
+        ? `Selesai pukul ${selesai}: ${target.nama}, NS ${tampilNs(target.ns)}, Total ${formatAngka(totalPackSelesai)} Pack (${formatAngka(hasilPack)} Pcs).${catatanInsheet} Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar Packing, masuk ke Ready Kirim, dan tetap tercatat di Dashboard Rekap.`
+        : `Selesai pukul ${selesai}: ${target.nama}, NS ${tampilNs(target.ns)}, qty bagus ${formatAngka(angka(bagus))} pcs, qty reject ${formatAngka(angka(reject))} pcs. Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar ${tim}, masuk ke Ready Kirim sebagai Menunggu Packing, dan tetap tercatat di Dashboard Rekap.`
+      : "Sesi selesai dan sudah masuk ke Ready Kirim serta Dashboard Rekap.";
     if (tim === "QC") {
       ui.qcPesan = catatan;
       ui.qcDitutup = "";
@@ -2819,6 +2856,222 @@ table.rekap-ringkas td { font-size: 15px; }
     `;
   }
 
+  function forecastUntukNs(ns) {
+    return daftarForecast().find((item) => nsKunci(item.noNs) === nsKunci(ns)) || null;
+  }
+
+  function sesiSelesaiTerakhir(daftar) {
+    return [...(daftar || [])].sort((a, b) => String(b.selesaiIso || "").localeCompare(String(a.selesaiIso || "")))[0] || null;
+  }
+
+  function teksWaktuSelesai(sesi) {
+    if (!sesi) return "-";
+    const hari = tanggalWib(sesi.selesaiIso);
+    const jam = jamWib(sesi.selesaiIso) || sesi.selesai || "";
+    if (hari && hari !== hariIni()) return `${teksTanggalPendek(hari)} · ${jam}`;
+    return jam || "-";
+  }
+
+  function tanggalReadyDipilih() {
+    return ui.readyTanggal || hariIni();
+  }
+
+  function simpanPilihanReady() {
+    sessionStorage.setItem("qc-packing-ready-semua", ui.readySemua ? "1" : "0");
+    sessionStorage.setItem("qc-packing-ready-tanggal", tanggalReadyDipilih());
+    sessionStorage.setItem("qc-packing-ready-status", ui.readyStatus);
+  }
+
+  function pilihHariReady(ymd) {
+    ui.readySemua = false;
+    ui.readyTanggal = ymd || hariIni();
+    simpanPilihanReady();
+    gambar();
+  }
+
+  function daftarReadyKirim() {
+    const grup = new Map();
+    data.sesi.forEach((s) => {
+      if (s.status !== "selesai" || (s.tim !== "QC" && s.tim !== "Packing")) return;
+      const kunci = nsKunci(s.ns) || tampilNs(s.ns);
+      if (!kunci) return;
+      const ada = grup.get(kunci) || { ns: tampilNs(s.ns), qc: [], packing: [] };
+      if (s.tim === "QC") ada.qc.push(s);
+      else ada.packing.push(s);
+      grup.set(kunci, ada);
+    });
+    return Array.from(grup.values()).map((baris) => {
+      const forecast = forecastUntukNs(baris.ns);
+      const sumber = [...baris.qc, ...baris.packing];
+      const ambil = (kunci) => sumber.map((s) => s[kunci]).find((nilai) => String(nilai || "").trim()) || (forecast && forecast[kunci]) || "";
+      const selesaiQc = sesiSelesaiTerakhir(baris.qc);
+      const selesaiPacking = sesiSelesaiTerakhir(baris.packing);
+      const acuan = selesaiPacking || selesaiQc;
+      const itemPacking = baris.packing.flatMap((s) => daftarItemPackingSesi(s));
+      const packingJalan = data.sesi.some((s) => s.tim === "Packing" && nsKunci(s.ns) === nsKunci(baris.ns) && s.status !== "selesai");
+      return {
+        ns: baris.ns,
+        produk: ambil("produk"),
+        customer: ambil("customer"),
+        sales: ambil("sales"),
+        imageUrl: ambil("imageUrl") || (forecast ? urlGambarForecast(forecast) : ""),
+        qcBagus: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyBagus), 0),
+        qcReject: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyReject), 0),
+        petugasQc: Array.from(new Set(baris.qc.flatMap((s) => anggotaSesi(s)))).join(", "),
+        selesaiQc,
+        petugasPacking: Array.from(new Set(baris.packing.flatMap((s) => anggotaSesi(s)))).join(", "),
+        selesaiPacking,
+        itemPacking,
+        totalPack: totalPackItem(itemPacking),
+        totalPcs: totalPcsItem(itemPacking),
+        insheetTeks: baris.packing.map((s) => teksInsheet(s)).filter((teks) => teks && teks !== "-" && teks !== "Insheet: tidak ada").join(" · "),
+        packingJalan,
+        status: baris.packing.length ? "Ready Kirim" : "Menunggu Packing",
+        tanggal: tanggalWib(acuan && acuan.selesaiIso),
+        urut: (acuan && acuan.selesaiIso) || "",
+      };
+    }).sort((a, b) => String(b.urut).localeCompare(String(a.urut)) || a.ns.localeCompare(b.ns));
+  }
+
+  function readyDasar() {
+    const hari = tanggalReadyDipilih();
+    const cari = ui.readyCari.trim().toLocaleLowerCase("id-ID");
+    const kunciCari = nsKunci(cari);
+    return daftarReadyKirim().filter((baris) => {
+      if (!ui.readySemua && baris.tanggal !== hari) return false;
+      if (!cari) return true;
+      const teks = `${baris.ns} ${baris.produk} ${baris.customer} ${baris.sales}`.toLocaleLowerCase("id-ID");
+      return teks.includes(cari) || (kunciCari && nsKunci(baris.ns).includes(kunciCari));
+    });
+  }
+
+  function readyTampil() {
+    return readyDasar().filter((baris) => ui.readyStatus === "Semua" || baris.status === ui.readyStatus);
+  }
+
+  function teksRincianPacking(baris) {
+    if (!baris.itemPacking.length) return "";
+    const rincian = baris.itemPacking.map((item) => `${formatAngka(item.jumlahPack)} pack x ${formatAngka(item.isiPerPack)} = ${formatAngka(item.totalPcs)}${item.keterangan ? ` (${item.keterangan})` : ""}`).join("; ");
+    return baris.insheetTeks ? `${rincian}; ${baris.insheetTeks}` : rincian;
+  }
+
+  function eksporReadyCsv() {
+    const baris = readyTampil();
+    const kepala = ["No NS", "Produk", "Customer", "Sales", "Qty Bagus", "Qty Reject", "Petugas QC", "Selesai QC", "Jumlah Pack", "Total Pcs", "Rincian Packing", "Petugas Packing", "Selesai Packing", "Status"];
+    const isi = [kepala, ...baris.map((item) => [
+      item.ns,
+      item.produk,
+      item.customer,
+      item.sales,
+      item.selesaiQc ? item.qcBagus : "",
+      item.selesaiQc ? item.qcReject : "",
+      item.petugasQc,
+      item.selesaiQc ? teksWaktuSelesai(item.selesaiQc) : "",
+      item.selesaiPacking ? item.totalPack : "",
+      item.selesaiPacking ? item.totalPcs : "",
+      teksRincianPacking(item),
+      item.petugasPacking,
+      item.selesaiPacking ? teksWaktuSelesai(item.selesaiPacking) : "",
+      item.status,
+    ])];
+    const csv = `\uFEFF${isi.map((kolom) => kolom.map((sel) => `"${String(sel ?? "").replace(/"/g, '""')}"`).join(",")).join("\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const tautan = document.createElement("a");
+    const hari = ui.readySemua ? "semua" : tanggalReadyDipilih();
+    tautan.href = url;
+    tautan.download = `ready-kirim-${hari}.csv`;
+    document.body.appendChild(tautan);
+    tautan.click();
+    tautan.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function htmlReadyKirim() {
+    const hariAktif = tanggalReadyDipilih();
+    const hariIniYmd = hariIni();
+    const kemarin = geserTanggal(hariIniYmd, -1);
+    const dasar = readyDasar();
+    const baris = readyTampil();
+    const siap = dasar.filter((item) => item.status === "Ready Kirim");
+    const menunggu = dasar.filter((item) => item.status === "Menunggu Packing");
+    const totalPack = siap.reduce((jumlah, item) => jumlah + item.totalPack, 0);
+    const judulHari = ui.readySemua ? "Semua hari" : teksTanggal(hariAktif, false);
+    return `
+      <section class="bagian rekap-atas">
+        <div class="ready-filter">
+          <div class="seg kotak">
+            <button class="${!ui.readySemua && hariAktif === hariIniYmd ? "aktif" : ""}" data-aksi="ready-hari-ini">Hari ini</button>
+            <button class="${!ui.readySemua && hariAktif === kemarin ? "aktif" : ""}" data-aksi="ready-kemarin">Kemarin</button>
+            <button class="${ui.readySemua ? "aktif" : ""}" data-aksi="ready-semua">Semua</button>
+          </div>
+          <input type="date" data-field="readyTanggal" value="${esc(hariAktif)}" aria-label="Pilih tanggal Ready Kirim">
+          <div class="seg kotak">
+            <button class="${ui.readyStatus === "Semua" ? "aktif" : ""}" data-aksi="ready-status" data-nilai="Semua">Semua</button>
+            <button class="${ui.readyStatus === "Ready Kirim" ? "aktif" : ""}" data-aksi="ready-status" data-nilai="Ready Kirim">Ready Kirim</button>
+            <button class="${ui.readyStatus === "Menunggu Packing" ? "aktif" : ""}" data-aksi="ready-status" data-nilai="Menunggu Packing">Menunggu Packing</button>
+          </div>
+          <input type="search" data-field="readyCari" value="${esc(ui.readyCari)}" placeholder="Cari No NS, produk, atau customer" aria-label="Cari Ready Kirim">
+          <button type="button" class="btn utama kecil" data-aksi="ready-ekspor">Export CSV</button>
+        </div>
+      </section>
+      <section class="bagian rekap-ringkas-bagian">
+        <h2>Ready Kirim</h2>
+        <p class="caption">Daftar ini terisi sendiri setelah sesi QC atau Packing disimpan. No NS memakai format tanpa strip. Barang yang baru selesai QC berstatus Menunggu Packing. Setelah Packing disimpan, statusnya menjadi Ready Kirim. Hasil yang sama tetap tercatat di Dashboard Rekap.</p>
+        <div class="grid-3 rekap-angka">
+          <div class="metric"><div class="nilai">${siap.length}</div><div class="nama">NS Ready Kirim</div></div>
+          <div class="metric"><div class="nilai">${formatAngka(totalPack)}</div><div class="nama">Pack siap kirim</div></div>
+          <div class="metric"><div class="nilai">${menunggu.length}</div><div class="nama">Menunggu Packing</div></div>
+        </div>
+        ${baris.length === 0 ? `<p class="kosong">Belum ada barang selesai pada ${esc(judulHari)}.</p>` : `
+          <div class="table-wrap">
+            <table class="ready-kirim">
+              <thead>
+                <tr>
+                  <th>Produk & NS</th>
+                  <th>Hasil QC</th>
+                  <th>Hasil Packing</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${baris.map((item) => `
+                  <tr>
+                    <td>
+                      <div class="ready-produk">
+                        ${htmlFotoForecast({ noNs: item.ns, produk: item.produk, imageUrl: item.imageUrl })}
+                        <div>
+                          <strong>${esc(item.ns)}</strong>
+                          <div>${esc(item.produk || "Produk belum tercatat")}</div>
+                          <div class="catatan-kecil">${esc(item.customer || "-")}${item.sales ? ` · ${esc(item.sales)}` : ""}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      ${item.selesaiQc ? `
+                        <div><b>${esc(formatAngka(item.qcBagus))}</b> bagus · <b>${esc(formatAngka(item.qcReject))}</b> reject</div>
+                        <div class="catatan-kecil">${esc(item.petugasQc || "-")}</div>
+                        <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiQc))}</div>
+                      ` : `<span class="catatan-kecil">Belum ada hasil QC</span>`}
+                    </td>
+                    <td>
+                      ${item.selesaiPacking ? `
+                        ${htmlHasilPacking(item.itemPacking, item.insheetTeks)}
+                        <div class="catatan-kecil">${esc(item.petugasPacking || "-")}</div>
+                        <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiPacking))}</div>
+                      ` : `<span class="catatan-kecil">${item.packingJalan ? "Packing sedang dikerjakan" : "Belum packing"}</span>`}
+                    </td>
+                    <td><span class="pill ${item.status === "Ready Kirim" ? "ok" : "warn"}">${esc(item.status)}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </section>
+    `;
+  }
+
   function htmlRekap() {
     const kontrol = htmlKontrolRekap();
     const judulHari = ui.rekapSemua ? "Semua hari" : teksTanggal(tanggalDipilih(), false);
@@ -2959,11 +3212,13 @@ table.rekap-ringkas td { font-size: 15px; }
         <button class="${ui.tab === "absen" ? "aktif" : ""}" data-aksi="tab" data-nilai="absen">1. Absen Pagi oleh Admin</button>
         <button class="${ui.tab === "qc" ? "aktif" : ""}" data-aksi="tab" data-nilai="qc">2. Input QC${qcBerjalan ? ` (${qcBerjalan})` : ""}</button>
         <button class="${ui.tab === "packing" ? "aktif" : ""}" data-aksi="tab" data-nilai="packing">3. Input Packing${pkBerjalan ? ` (${pkBerjalan})` : ""}</button>
-        <button class="${ui.tab === "rekap" ? "aktif" : ""}" data-aksi="tab" data-nilai="rekap">4. Dashboard Rekap</button>
+        <button class="${ui.tab === "ready" ? "aktif" : ""}" data-aksi="tab" data-nilai="ready">4. Ready Kirim</button>
+        <button class="${ui.tab === "rekap" ? "aktif" : ""}" data-aksi="tab" data-nilai="rekap">5. Dashboard Rekap</button>
       </div>
       ${ui.tab === "absen" ? htmlAbsen() : ""}
       ${ui.tab === "qc" ? htmlSesi("QC") : ""}
       ${ui.tab === "packing" ? htmlSesi("Packing") : ""}
+      ${ui.tab === "ready" ? htmlReadyKirim() : ""}
       ${ui.tab === "rekap" ? htmlRekap() : ""}
       <div class="kaki">
         <span>${modeMandiri() ? "Penyimpanan di perangkat ini." : teksStatusSinkron()}</span>
@@ -3092,6 +3347,20 @@ table.rekap-ringkas td { font-size: 15px; }
       ui.rekapBagian = tombol.getAttribute("data-nilai") === "ns" ? "ns" : "orang";
       sessionStorage.setItem("qc-packing-rekap-bagian", ui.rekapBagian);
       gambar();
+    } else if (aksi === "ready-hari-ini") {
+      pilihHariReady(hariIni());
+    } else if (aksi === "ready-kemarin") {
+      pilihHariReady(geserTanggal(hariIni(), -1));
+    } else if (aksi === "ready-semua") {
+      ui.readySemua = true;
+      simpanPilihanReady();
+      gambar();
+    } else if (aksi === "ready-status") {
+      ui.readyStatus = tombol.getAttribute("data-nilai") || "Semua";
+      simpanPilihanReady();
+      gambar();
+    } else if (aksi === "ready-ekspor") {
+      eksporReadyCsv();
     } else if (aksi === "rekap-hari-ini") {
       pilihHariRekap(hariIni());
     } else if (aksi === "rekap-kemarin") {
@@ -3146,6 +3415,10 @@ table.rekap-ringkas td { font-size: 15px; }
       if (el.value) pilihHariRekap(el.value);
       return;
     }
+    if (field === "readyTanggal") {
+      if (el.value) pilihHariReady(el.value);
+      return;
+    }
     if (field === "forecastTanggal") {
       if (el.value) {
         ui.forecastSemua = false;
@@ -3166,7 +3439,7 @@ table.rekap-ringkas td { font-size: 15px; }
     const barisPacking = catatBarisPacking(ev.target);
     const field = ev.target.getAttribute("data-field");
     if (!barisPacking && field) ui[field] = ev.target.value;
-    if (field === "forecastCari") {
+    if (field === "forecastCari" || field === "readyCari") {
       gambar();
       return;
     }

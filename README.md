@@ -1,6 +1,6 @@
 # Input QC dan Packing
 
-Web uji coba untuk absen pagi, input QC, input Packing, dan dashboard rekap.
+Web uji coba untuk absen pagi, input QC, input Packing, Ready Kirim, dan dashboard rekap.
 
 Alamat uji coba: https://input-qc-packing.vercel.app/
 
@@ -20,6 +20,8 @@ Di versi yang di-host, perubahan dari perangkat lain muncul sendiri dalam waktu 
 Kalau penyimpanan bersama sedang gangguan, halaman menampilkan pemberitahuan dan tetap memakai data yang sudah tersimpan di perangkat itu. Dashboard Rekap tidak dihapus. Dashboard Rekap dibuka pada hari ini menurut waktu WIB. Tombol `Hari ini`, `Kemarin`, dan `Semua`, serta pemilih tanggal, dipakai untuk melihat pekerjaan pada hari tertentu. Ringkasan di atas menampilkan sesi selesai, sesi jalan atau hold, hasil QC, dan hasil packing. Tabel dibuka lewat `Rekap per Orang` atau `Rekap per No NS`. Klik No NS untuk melihat rincian tiap sesi.
 
 Di Input QC dan Input Packing ada daftar Forecast Barang Masuk. Daftar itu dibuka pada barang yang masuk hari ini menurut waktu WIB. Tiap barang menampilkan foto produk. Klik foto untuk memperbesar. Tombol `Hari ini`, `Kemarin`, `Semua`, dan pemilih tanggal dipakai untuk melihat hari lain. No NS memakai format Printhink: `NS` langsung diikuti angka, tanpa strip, contoh `NS148466`. Kalau diketik `ns-148466`, `NS - 148466`, atau `148466`, isian dirapikan menjadi `NS148466`. Sesi lama yang masih memakai strip tetap terbaca dan tercocokkan. Klik satu barang untuk menampilkan kartu barang terpilih dan mengisi No NS, Qty PO, dan Qty masuk gudang. Setelah itu tinggal pilih nama petugas, lalu klik Mulai. Tombol `Ganti / Input Manual` mengembalikan isian manual. Kalau daftar tersimpan kosong, aplikasi menampilkan cadangan barang masuk hari ini yang fotonya sudah tersedia.
+
+Setelah sesi QC atau Packing disimpan, No NS itu masuk ke tab `Ready Kirim`. Tab itu menampilkan satu baris per No NS, dengan foto, produk, customer, sales, hasil QC, hasil packing, dan status. Status `Menunggu Packing` dipakai jika baru selesai QC. Status `Ready Kirim` dipakai jika Packing sudah selesai. Filter tanggal, status, dan pencarian ada di satu baris, bersama tombol `Export CSV`. Data yang sama tetap tercatat di Dashboard Rekap.
 
 Saat mulai, petugas mengisi Qty PO dan Qty masuk gudang. Target waktu QC dan Packing dihitung dari Qty masuk gudang. Kalau sesi lama hanya punya qty awal, nilai itu dibaca sebagai Qty PO, dan Qty masuk gudang yang belum ada memakai Qty PO. Kalau sesi dikerjakan bersama, target waktu dibagi jumlah orang. Contoh: Packing qty masuk gudang 1.000 untuk 1 orang = 20 menit, untuk 2 orang = 10 menit. QC Hijau qty masuk gudang 1.000 untuk 1 orang = 30 menit, untuk 2 orang = 15 menit.
 

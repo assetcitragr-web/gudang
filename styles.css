@@ -696,6 +696,31 @@ tr.detail td { background: #F8FAFC; color: #334155; }
 .absen-ringkas { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 .catatan-kecil { color: var(--muted); font-size: 13px; margin-top: 3px; font-weight: 500; }
 .badge-baris { display: flex; flex-wrap: wrap; gap: 6px; }
+.ready-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ready-filter input[type="date"] {
+  width: auto;
+  min-width: 148px;
+}
+.ready-filter input[type="search"] {
+  flex: 1 1 220px;
+  min-width: 180px;
+  width: auto;
+}
+.ready-produk {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 220px;
+}
+table.ready-kirim { min-width: 920px; }
+table.ready-kirim th, table.ready-kirim td { padding: 12px; white-space: normal; vertical-align: top; }
+table.ready-kirim .hasil-packing { margin: 0; }
+table.ready-kirim .hasil-packing-judul { font-size: 13px; }
 table.rekap-ringkas { min-width: 0; }
 table.rekap-ringkas th, table.rekap-ringkas td { padding: 12px; white-space: normal; }
 table.rekap-ringkas td { font-size: 15px; }
@@ -851,6 +876,12 @@ table.rekap-ringkas td { font-size: 15px; }
   .tabs button {
     padding: 10px 8px;
     font-size: 13px;
+  }
+  .ready-filter input[type="search"],
+  .ready-filter input[type="date"] {
+    width: 100%;
+    min-width: 0;
+    flex-basis: 100%;
   }
   .kartu-barang { flex-direction: column; }
   .kartu-barang-grid { grid-template-columns: 1fr; }
