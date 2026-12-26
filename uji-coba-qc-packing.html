@@ -995,7 +995,6 @@ table.rekap-ringkas td { font-size: 15px; }
     rekapTanggal: sessionStorage.getItem("qc-packing-rekap-tanggal") || "",
     readySemua: sessionStorage.getItem("qc-packing-ready-semua") === "1",
     readyTanggal: sessionStorage.getItem("qc-packing-ready-tanggal") || "",
-    readyStatus: sessionStorage.getItem("qc-packing-ready-status") || "Semua",
     readyCari: "",
     qcMode: "sendiri",
     pkMode: "sendiri",
@@ -2125,9 +2124,9 @@ table.rekap-ringkas td { font-size: 15px; }
       : " Insheet: tidak ada.";
     const catatan = target
       ? tim === "Packing"
-        ? `Selesai pukul ${selesai}: ${target.nama}, NS ${tampilNs(target.ns)}, Total ${formatAngka(totalPackSelesai)} Pack (${formatAngka(hasilPack)} Pcs).${catatanInsheet} Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar Packing, masuk ke Ready Kirim, dan tetap tercatat di Dashboard Rekap.`
-        : `Selesai pukul ${selesai}: ${target.nama}, NS ${tampilNs(target.ns)}, qty bagus ${formatAngka(angka(bagus))} pcs, qty reject ${formatAngka(angka(reject))} pcs. Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar ${tim}, masuk ke Ready Kirim sebagai Menunggu Packing, dan tetap tercatat di Dashboard Rekap.`
-      : "Sesi selesai dan sudah masuk ke Ready Kirim serta Dashboard Rekap.";
+        ? `Selesai pukul ${selesai}: ${target.nama}, NS ${tampilNs(target.ns)}, Total ${formatAngka(totalPackSelesai)} Pack (${formatAngka(hasilPack)} Pcs).${catatanInsheet} Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar Packing dan tetap tercatat di Dashboard Rekap.${data.sesi.some((s) => s.tim === "QC" && s.status === "selesai" && nsKunci(s.ns) === nsKunci(target.ns)) ? " QC dan Packing sudah selesai, jadi No NS ini masuk ke Ready Kirim." : " No NS ini belum masuk Ready Kirim karena Input QC belum selesai."}`
+        : `Selesai pukul ${selesai}: ${target.nama}, NS ${tampilNs(target.ns)}, qty bagus ${formatAngka(angka(bagus))} pcs, qty reject ${formatAngka(angka(reject))} pcs. Durasi kerja ${formatAngka(durasiKerja({ ...target, holds: target.holds.map((h) => (h.selesaiIso ? h : { ...h, selesaiIso, selesai })) }, selesaiIso))} menit, waktu hold ${formatAngka(lamaHold)} menit tidak dihitung. Input ini sudah hilang dari daftar ${tim} dan tetap tercatat di Dashboard Rekap.${data.sesi.some((s) => s.tim === "Packing" && s.status === "selesai" && nsKunci(s.ns) === nsKunci(target.ns)) ? " QC dan Packing sudah selesai, jadi No NS ini masuk ke Ready Kirim." : " No NS ini belum masuk Ready Kirim karena Input Packing belum selesai."}`
+      : "Sesi selesai dan sudah masuk ke Dashboard Rekap.";
     if (tim === "QC") {
       ui.qcPesan = catatan;
       ui.qcDitutup = "";
@@ -2916,7 +2915,6 @@ table.rekap-ringkas td { font-size: 15px; }
   function simpanPilihanReady() {
     sessionStorage.setItem("qc-packing-ready-semua", ui.readySemua ? "1" : "0");
     sessionStorage.setItem("qc-packing-ready-tanggal", tanggalReadyDipilih());
-    sessionStorage.setItem("qc-packing-ready-status", ui.readyStatus);
   }
 
   function pilihHariReady(ymd) {
@@ -2937,37 +2935,36 @@ table.rekap-ringkas td { font-size: 15px; }
       else ada.packing.push(s);
       grup.set(kunci, ada);
     });
-    return Array.from(grup.values()).map((baris) => {
-      const forecast = forecastUntukNs(baris.ns);
-      const sumber = [...baris.qc, ...baris.packing];
-      const ambil = (kunci) => sumber.map((s) => s[kunci]).find((nilai) => String(nilai || "").trim()) || (forecast && forecast[kunci]) || "";
-      const selesaiQc = sesiSelesaiTerakhir(baris.qc);
-      const selesaiPacking = sesiSelesaiTerakhir(baris.packing);
-      const acuan = selesaiPacking || selesaiQc;
-      const itemPacking = baris.packing.flatMap((s) => daftarItemPackingSesi(s));
-      const packingJalan = data.sesi.some((s) => s.tim === "Packing" && nsKunci(s.ns) === nsKunci(baris.ns) && s.status !== "selesai");
-      return {
-        ns: baris.ns,
-        produk: ambil("produk"),
-        customer: ambil("customer"),
-        sales: ambil("sales"),
-        imageUrl: ambil("imageUrl") || (forecast ? urlGambarForecast(forecast) : ""),
-        qcBagus: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyBagus), 0),
-        qcReject: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyReject), 0),
-        petugasQc: Array.from(new Set(baris.qc.flatMap((s) => anggotaSesi(s)))).join(", "),
-        selesaiQc,
-        petugasPacking: Array.from(new Set(baris.packing.flatMap((s) => anggotaSesi(s)))).join(", "),
-        selesaiPacking,
-        itemPacking,
-        totalPack: totalPackItem(itemPacking),
-        totalPcs: totalPcsItem(itemPacking),
-        insheetTeks: baris.packing.map((s) => teksInsheet(s)).filter((teks) => teks && teks !== "-" && teks !== "Insheet: tidak ada").join(" · "),
-        packingJalan,
-        status: baris.packing.length ? "Ready Kirim" : "Menunggu Packing",
-        tanggal: tanggalWib(acuan && acuan.selesaiIso),
-        urut: (acuan && acuan.selesaiIso) || "",
-      };
-    }).sort((a, b) => String(b.urut).localeCompare(String(a.urut)) || a.ns.localeCompare(b.ns));
+    return Array.from(grup.values())
+      .filter((baris) => baris.qc.length > 0 && baris.packing.length > 0)
+      .map((baris) => {
+        const forecast = forecastUntukNs(baris.ns);
+        const sumber = [...baris.qc, ...baris.packing];
+        const ambil = (kunci) => sumber.map((s) => s[kunci]).find((nilai) => String(nilai || "").trim()) || (forecast && forecast[kunci]) || "";
+        const selesaiQc = sesiSelesaiTerakhir(baris.qc);
+        const selesaiPacking = sesiSelesaiTerakhir(baris.packing);
+        const acuanIso = [selesaiQc && selesaiQc.selesaiIso, selesaiPacking && selesaiPacking.selesaiIso].filter(Boolean).sort().pop() || "";
+        const itemPacking = baris.packing.flatMap((s) => daftarItemPackingSesi(s));
+        return {
+          ns: baris.ns,
+          produk: ambil("produk"),
+          customer: ambil("customer"),
+          sales: ambil("sales"),
+          imageUrl: ambil("imageUrl") || (forecast ? urlGambarForecast(forecast) : ""),
+          qcBagus: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyBagus), 0),
+          qcReject: baris.qc.reduce((jumlah, s) => jumlah + angka(s.qtyReject), 0),
+          petugasQc: Array.from(new Set(baris.qc.flatMap((s) => anggotaSesi(s)))).join(", "),
+          selesaiQc,
+          petugasPacking: Array.from(new Set(baris.packing.flatMap((s) => anggotaSesi(s)))).join(", "),
+          selesaiPacking,
+          itemPacking,
+          totalPack: totalPackItem(itemPacking),
+          totalPcs: totalPcsItem(itemPacking),
+          insheetTeks: baris.packing.map((s) => teksInsheet(s)).filter((teks) => teks && teks !== "-" && teks !== "Insheet: tidak ada").join(" · "),
+          tanggal: tanggalWib(acuanIso),
+          urut: acuanIso,
+        };
+      }).sort((a, b) => String(b.urut).localeCompare(String(a.urut)) || a.ns.localeCompare(b.ns));
   }
 
   function readyDasar() {
@@ -2983,7 +2980,7 @@ table.rekap-ringkas td { font-size: 15px; }
   }
 
   function readyTampil() {
-    return readyDasar().filter((baris) => ui.readyStatus === "Semua" || baris.status === ui.readyStatus);
+    return readyDasar();
   }
 
   function teksRincianPacking(baris) {
@@ -3009,7 +3006,7 @@ table.rekap-ringkas td { font-size: 15px; }
       teksRincianPacking(item),
       item.petugasPacking,
       item.selesaiPacking ? teksWaktuSelesai(item.selesaiPacking) : "",
-      item.status,
+      "Ready Kirim",
     ])];
     const csv = `\uFEFF${isi.map((kolom) => kolom.map((sel) => `"${String(sel ?? "").replace(/"/g, '""')}"`).join(",")).join("\n")}`;
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -3028,11 +3025,8 @@ table.rekap-ringkas td { font-size: 15px; }
     const hariAktif = tanggalReadyDipilih();
     const hariIniYmd = hariIni();
     const kemarin = geserTanggal(hariIniYmd, -1);
-    const dasar = readyDasar();
     const baris = readyTampil();
-    const siap = dasar.filter((item) => item.status === "Ready Kirim");
-    const menunggu = dasar.filter((item) => item.status === "Menunggu Packing");
-    const totalPack = siap.reduce((jumlah, item) => jumlah + item.totalPack, 0);
+    const totalPack = baris.reduce((jumlah, item) => jumlah + item.totalPack, 0);
     const judulHari = ui.readySemua ? "Semua hari" : teksTanggal(hariAktif, false);
     return `
       <section class="bagian rekap-atas">
@@ -3043,24 +3037,18 @@ table.rekap-ringkas td { font-size: 15px; }
             <button class="${ui.readySemua ? "aktif" : ""}" data-aksi="ready-semua">Semua</button>
           </div>
           <input type="date" data-field="readyTanggal" value="${esc(hariAktif)}" aria-label="Pilih tanggal Ready Kirim">
-          <div class="seg kotak">
-            <button class="${ui.readyStatus === "Semua" ? "aktif" : ""}" data-aksi="ready-status" data-nilai="Semua">Semua</button>
-            <button class="${ui.readyStatus === "Ready Kirim" ? "aktif" : ""}" data-aksi="ready-status" data-nilai="Ready Kirim">Ready Kirim</button>
-            <button class="${ui.readyStatus === "Menunggu Packing" ? "aktif" : ""}" data-aksi="ready-status" data-nilai="Menunggu Packing">Menunggu Packing</button>
-          </div>
           <input type="search" data-field="readyCari" value="${esc(ui.readyCari)}" placeholder="Cari No NS, produk, atau customer" aria-label="Cari Ready Kirim">
           <button type="button" class="btn utama kecil" data-aksi="ready-ekspor">Export CSV</button>
         </div>
       </section>
       <section class="bagian rekap-ringkas-bagian">
         <h2>Ready Kirim</h2>
-        <p class="caption">Daftar ini terisi sendiri setelah sesi QC atau Packing disimpan. No NS memakai format tanpa strip. Barang yang baru selesai QC berstatus Menunggu Packing. Setelah Packing disimpan, statusnya menjadi Ready Kirim. Hasil yang sama tetap tercatat di Dashboard Rekap.</p>
-        <div class="grid-3 rekap-angka">
-          <div class="metric"><div class="nilai">${siap.length}</div><div class="nama">NS Ready Kirim</div></div>
+        <p class="caption">No NS masuk ke daftar ini hanya setelah Input QC dan Input Packing sama-sama selesai. Barang yang baru selesai salah satunya belum tampil di sini. Hasil QC dan Packing tetap tercatat di Dashboard Rekap.</p>
+        <div class="grid-2 rekap-angka">
+          <div class="metric"><div class="nilai">${baris.length}</div><div class="nama">NS Ready Kirim</div></div>
           <div class="metric"><div class="nilai">${formatAngka(totalPack)}</div><div class="nama">Pack siap kirim</div></div>
-          <div class="metric"><div class="nilai">${menunggu.length}</div><div class="nama">Menunggu Packing</div></div>
         </div>
-        ${baris.length === 0 ? `<p class="kosong">Belum ada barang selesai pada ${esc(judulHari)}.</p>` : `
+        ${baris.length === 0 ? `<p class="kosong">Belum ada barang yang selesai QC dan Packing pada ${esc(judulHari)}.</p>` : `
           <div class="table-wrap">
             <table class="ready-kirim">
               <thead>
@@ -3068,7 +3056,6 @@ table.rekap-ringkas td { font-size: 15px; }
                   <th>Produk & NS</th>
                   <th>Hasil QC</th>
                   <th>Hasil Packing</th>
-                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -3085,20 +3072,15 @@ table.rekap-ringkas td { font-size: 15px; }
                       </div>
                     </td>
                     <td data-label="Hasil QC">
-                      ${item.selesaiQc ? `
-                        <div><b>${esc(formatAngka(item.qcBagus))}</b> bagus · <b>${esc(formatAngka(item.qcReject))}</b> reject</div>
-                        <div class="catatan-kecil">${esc(item.petugasQc || "-")}</div>
-                        <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiQc))}</div>
-                      ` : `<span class="catatan-kecil">Belum ada hasil QC</span>`}
+                      <div><b>${esc(formatAngka(item.qcBagus))}</b> bagus · <b>${esc(formatAngka(item.qcReject))}</b> reject</div>
+                      <div class="catatan-kecil">${esc(item.petugasQc || "-")}</div>
+                      <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiQc))}</div>
                     </td>
                     <td data-label="Hasil Packing">
-                      ${item.selesaiPacking ? `
-                        ${htmlHasilPacking(item.itemPacking, item.insheetTeks)}
-                        <div class="catatan-kecil">${esc(item.petugasPacking || "-")}</div>
-                        <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiPacking))}</div>
-                      ` : `<span class="catatan-kecil">${item.packingJalan ? "Packing sedang dikerjakan" : "Belum packing"}</span>`}
+                      ${htmlHasilPacking(item.itemPacking, item.insheetTeks)}
+                      <div class="catatan-kecil">${esc(item.petugasPacking || "-")}</div>
+                      <div class="catatan-kecil">Selesai ${esc(teksWaktuSelesai(item.selesaiPacking))}</div>
                     </td>
-                    <td data-label="Status"><span class="pill ${item.status === "Ready Kirim" ? "ok" : "warn"}">${esc(item.status)}</span></td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -3390,10 +3372,6 @@ table.rekap-ringkas td { font-size: 15px; }
       pilihHariReady(geserTanggal(hariIni(), -1));
     } else if (aksi === "ready-semua") {
       ui.readySemua = true;
-      simpanPilihanReady();
-      gambar();
-    } else if (aksi === "ready-status") {
-      ui.readyStatus = tombol.getAttribute("data-nilai") || "Semua";
       simpanPilihanReady();
       gambar();
     } else if (aksi === "ready-ekspor") {
